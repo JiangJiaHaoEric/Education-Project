@@ -1,0 +1,325 @@
+<template>
+  <a-card>
+    <div class="toolbar">
+      <a-space wrap>
+        <a-input-search
+          v-model:value="keyword"
+          placeholder="搜索姓名 / 电话"
+          allow-clear
+          style="width: 220px"
+          @search="onSearch"
+        />
+        <a-select v-model:value="statusFilter" placeholder="状态" allow-clear style="width: 120px" @change="onSearch">
+          <a-select-option v-for="s in statusOptions" :key="s.item_key" :value="s.item_key">
+            {{ s.item_value }}
+          </a-select-option>
+        </a-select>
+        <a-select v-model:value="sourceFilter" placeholder="来源" allow-clear style="width: 130px" @change="onSearch">
+          <a-select-option v-for="s in sourceOptions" :key="s.item_key" :value="s.item_key">
+            {{ s.item_value }}
+          </a-select-option>
+        </a-select>
+        <a-select
+          v-if="isSuper"
+          v-model:value="institutionFilter"
+          placeholder="机构"
+          allow-clear
+          style="width: 180px"
+          @change="onSearch"
+        >
+          <a-select-option v-for="i in institutions" :key="i.id" :value="i.id">{{ i.name }}</a-select-option>
+        </a-select>
+      </a-space>
+      <a-button type="primary" @click="openCreate">
+        <template #icon><PlusOutlined /></template>
+        新增线索
+      </a-button>
+    </div>
+
+    <a-table
+      row-key="id"
+      :loading="loading"
+      :columns="columns"
+      :data-source="list"
+      :pagination="pagination"
+      @change="onTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'source'">
+          <a-tag>{{ sourceMap[record.source] || record.source }}</a-tag>
+        </template>
+        <template v-else-if="column.key === 'status'">
+          <a-tag :color="statusColors[record.status] || 'default'">
+            {{ statusMap[record.status] || record.status }}
+          </a-tag>
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-space>
+            <a @click="openEdit(record)">编辑</a>
+            <a-popconfirm title="确定删除该线索？" @confirm="onDelete(record)">
+              <a class="danger">删除</a>
+            </a-popconfirm>
+          </a-space>
+        </template>
+      </template>
+    </a-table>
+
+    <a-modal
+      v-model:open="modalOpen"
+      :title="editingId ? '编辑线索' : '新增线索'"
+      :confirm-loading="submitting"
+      @ok="onSubmit"
+    >
+      <a-form ref="formRef" :model="form" :rules="rules" layout="vertical">
+        <a-row :gutter="16">
+          <a-col :span="12">
+            <a-form-item label="姓名" name="name">
+              <a-input v-model:value="form.name" placeholder="潜在学员姓名" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="联系电话" name="phone">
+              <a-input v-model:value="form.phone" placeholder="联系电话" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="线索来源" name="source">
+              <a-select v-model:value="form.source" placeholder="请选择">
+                <a-select-option v-for="s in sourceOptions" :key="s.item_key" :value="s.item_key">
+                  {{ s.item_value }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="线索状态" name="status">
+              <a-select v-model:value="form.status" placeholder="请选择">
+                <a-select-option v-for="s in statusOptions" :key="s.item_key" :value="s.item_key">
+                  {{ s.item_value }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+          <a-col v-if="isSuper" :span="12">
+            <a-form-item label="所属机构" name="institution_id">
+              <a-select v-model:value="form.institution_id" placeholder="请选择机构">
+                <a-select-option v-for="i in institutions" :key="i.id" :value="i.id">{{ i.name }}</a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="意向课程" name="intent_course">
+              <a-input v-model:value="form.intent_course" placeholder="选填" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="24">
+            <a-form-item label="备注" name="remark">
+              <a-textarea v-model:value="form.remark" :rows="2" placeholder="选填" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+      </a-form>
+    </a-modal>
+  </a-card>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { message } from 'ant-design-vue'
+import type { FormInstance } from 'ant-design-vue'
+import type { Rule } from 'ant-design-vue/es/form'
+import { PlusOutlined } from '@ant-design/icons-vue'
+import { createLeadApi, deleteLeadApi, getLeadsApi, updateLeadApi } from '@/api/leads'
+import { getDictGroupedApi } from '@/api/dict'
+import { getInstitutionsAllApi } from '@/api/institutions'
+import { useAuthStore } from '@/stores/auth'
+import type { DictOption, Lead } from '@/types'
+
+const statusColors: Record<string, string> = {
+  pending: 'orange',
+  following: 'blue',
+  enrolled: 'green',
+  lost: 'default',
+}
+
+const columns = [
+  { title: '姓名', dataIndex: 'name', key: 'name', width: 100 },
+  { title: '联系电话', dataIndex: 'phone', key: 'phone', width: 130 },
+  { title: '来源', key: 'source', width: 110 },
+  { title: '状态', key: 'status', width: 100 },
+  { title: '跟进销售', dataIndex: 'owner_name', key: 'owner_name', width: 110 },
+  { title: '意向课程', dataIndex: 'intent_course', key: 'intent_course', width: 130 },
+  { title: '备注', dataIndex: 'remark', key: 'remark', ellipsis: true },
+  { title: '创建时间', dataIndex: 'created_at', key: 'created_at', width: 180 },
+  { title: '操作', key: 'action', width: 120 },
+]
+
+const auth = useAuthStore()
+const isSuper = computed(() => auth.user?.role === 'super_admin')
+
+const loading = ref(false)
+const list = ref<Lead[]>([])
+const total = ref(0)
+const page = ref(1)
+const pageSize = ref(10)
+const keyword = ref('')
+const statusFilter = ref<string | undefined>()
+const sourceFilter = ref<string | undefined>()
+const institutionFilter = ref<number | undefined>()
+const institutions = ref<{ id: number; name: string }[]>([])
+const sourceOptions = ref<DictOption[]>([])
+const statusOptions = ref<DictOption[]>([])
+const sourceMap = ref<Record<string, string>>({})
+const statusMap = ref<Record<string, string>>({})
+
+const pagination = computed(() => ({
+  current: page.value,
+  pageSize: pageSize.value,
+  total: total.value,
+  showSizeChanger: true,
+  showTotal: (t: number) => `共 ${t} 条`,
+}))
+
+async function load() {
+  loading.value = true
+  try {
+    const data = await getLeadsApi({
+      page: page.value,
+      pageSize: pageSize.value,
+      keyword: keyword.value.trim() || undefined,
+      status: statusFilter.value || undefined,
+      source: sourceFilter.value || undefined,
+      institution_id: institutionFilter.value,
+    })
+    list.value = data.list
+    total.value = data.total
+  } catch {
+    // 拦截器已提示
+  } finally {
+    loading.value = false
+  }
+}
+
+function onSearch() {
+  page.value = 1
+  load()
+}
+
+function onTableChange(pag: { current?: number; pageSize?: number }) {
+  page.value = pag.current || 1
+  pageSize.value = pag.pageSize || 10
+  load()
+}
+
+const formRef = ref<FormInstance>()
+const modalOpen = ref(false)
+const submitting = ref(false)
+const editingId = ref<number | null>(null)
+
+const emptyForm = {
+  name: '',
+  phone: '',
+  source: undefined as string | undefined,
+  status: 'pending',
+  intent_course: '',
+  remark: '',
+  institution_id: undefined as number | undefined,
+}
+const form = reactive({ ...emptyForm })
+const rules: Record<string, Rule[]> = {
+  name: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
+  phone: [{ required: true, message: '请输入联系电话', trigger: 'blur' }],
+  source: [{ required: true, message: '请选择来源', trigger: 'change' }],
+  status: [{ required: true, message: '请选择状态', trigger: 'change' }],
+}
+
+function openCreate() {
+  editingId.value = null
+  Object.assign(form, { ...emptyForm, source: sourceOptions.value[0]?.item_key })
+  modalOpen.value = true
+  formRef.value?.clearValidate()
+}
+
+function openEdit(record: Lead) {
+  editingId.value = record.id
+  Object.assign(form, {
+    name: record.name,
+    phone: record.phone,
+    source: record.source,
+    status: record.status,
+    intent_course: record.intent_course || '',
+    remark: record.remark || '',
+    institution_id: record.institution_id,
+  })
+  modalOpen.value = true
+  formRef.value?.clearValidate()
+}
+
+async function onSubmit() {
+  try {
+    await formRef.value?.validate()
+  } catch {
+    return
+  }
+  submitting.value = true
+  try {
+    const payload = {
+      name: form.name,
+      phone: form.phone,
+      source: form.source as string,
+      status: form.status,
+      intent_course: form.intent_course,
+      remark: form.remark,
+      institution_id: isSuper.value ? form.institution_id : undefined,
+    }
+    if (editingId.value) {
+      await updateLeadApi(editingId.value, payload)
+      message.success('更新成功')
+    } else {
+      await createLeadApi(payload)
+      message.success('新增成功')
+    }
+    modalOpen.value = false
+    load()
+  } catch {
+    // 拦截器已提示
+  } finally {
+    submitting.value = false
+  }
+}
+
+async function onDelete(record: Lead) {
+  try {
+    await deleteLeadApi(record.id)
+    message.success('删除成功')
+    load()
+  } catch {
+    // 拦截器已提示
+  }
+}
+
+onMounted(async () => {
+  const dict = await getDictGroupedApi()
+  sourceOptions.value = dict.lead_source || []
+  statusOptions.value = dict.lead_status || []
+  sourceMap.value = Object.fromEntries(sourceOptions.value.map((s) => [s.item_key, s.item_value]))
+  statusMap.value = Object.fromEntries(statusOptions.value.map((s) => [s.item_key, s.item_value]))
+  if (isSuper.value) {
+    institutions.value = await getInstitutionsAllApi()
+  }
+  load()
+})
+</script>
+
+<style scoped>
+.toolbar {
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.danger {
+  color: #ff4d4f;
+}
+</style>

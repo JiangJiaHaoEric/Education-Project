@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.pnpm-store/
+.env
+*.log
+*.tsbuildinfo
+.DS_Store
+.idea/
+.vscode/

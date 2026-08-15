@@ -1,0 +1,11 @@
+{
+  "name": "edumanage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "教育管理系统 - Vue3 + TS + Ant Design Vue 前端 / Express + MySQL 后端",
+  "scripts": {
+    "dev:web": "pnpm --dir frontend dev",
+    "dev:server": "pnpm --dir server dev",
+    "init-db": "pnpm --dir server init-db"
+  }
+}

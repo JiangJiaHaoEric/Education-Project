@@ -1,0 +1,178 @@
+import { Router } from 'express';
+import { pool } from '../db.js';
+import { ok, fail } from '../utils/response.js';
+import { authRequired, requireRole } from '../middleware/auth.js';
+
+const router = Router();
+router.use(authRequired);
+
+function resolveInstitution(req, query) {
+  if (req.user.role === 'super_admin') {
+    const id = Number(query.institution_id);
+    return Number.isInteger(id) ? id : null;
+  }
+  return req.user.institution_id;
+}
+
+async function canManageLead(req, id) {
+  const [rows] = await pool.execute(
+    'SELECT id, institution_id, owner_id FROM leads WHERE id = ? AND deleted_at IS NULL',
+    [id],
+  );
+  if (rows.length === 0) return { lead: null, allowed: false };
+  const lead = rows[0];
+  if (req.user.role === 'super_admin') return { lead, allowed: true };
+  if (lead.institution_id !== req.user.institution_id) return { lead, allowed: false };
+  if (req.user.role === 'sales' && lead.owner_id !== req.user.id) return { lead, allowed: false };
+  if (!['sales', 'principal'].includes(req.user.role)) return { lead, allowed: false };
+  return { lead, allowed: true };
+}
+
+router.get('/', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize, 10) || 10));
+    const keyword = String(req.query.keyword || '').trim();
+    const status = String(req.query.status || '').trim();
+    const source = String(req.query.source || '').trim();
+    const institutionId = resolveInstitution(req, req.query);
+
+    const where = ['l.deleted_at IS NULL'];
+    const params = [];
+    if (req.user.role === 'sales') {
+      where.push('l.owner_id = ?');
+      params.push(req.user.id);
+    }
+    if (institutionId) {
+      where.push('l.institution_id = ?');
+      params.push(institutionId);
+    }
+    if (keyword) {
+      where.push('(l.name LIKE ? OR l.phone LIKE ?)');
+      const like = `%${keyword}%`;
+      params.push(like, like);
+    }
+    if (status) {
+      where.push('l.status = ?');
+      params.push(status);
+    }
+    if (source) {
+      where.push('l.source = ?');
+      params.push(source);
+    }
+    const whereSql = `WHERE ${where.join(' AND ')}`;
+
+    const [[{ total }]] = await pool.query(
+      `SELECT COUNT(*) AS total FROM leads l ${whereSql}`,
+      params,
+    );
+    const offset = (page - 1) * pageSize;
+    const [rows] = await pool.query(
+      `SELECT l.id, l.institution_id, l.name, l.phone, l.source, l.status, l.owner_id,
+              l.intent_course, l.remark, l.created_at, l.updated_at,
+              u.name AS owner_name
+       FROM leads l
+       LEFT JOIN users u ON u.id = l.owner_id
+       ${whereSql}
+       ORDER BY l.id DESC
+       LIMIT ${pageSize} OFFSET ${offset}`,
+      params,
+    );
+    ok(res, { list: rows, total, page, pageSize });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const institutionId = resolveInstitution(req, body);
+    const lead = {
+      name: String(body.name || '').trim(),
+      phone: String(body.phone || '').trim(),
+      source: String(body.source || '').trim(),
+      status: String(body.status || 'pending').trim(),
+      intent_course: String(body.intent_course || '').trim(),
+      remark: String(body.remark || '').trim(),
+      owner_id: req.user.role === 'super_admin' ? Number(body.owner_id) || req.user.id : req.user.id,
+    };
+
+    if (!institutionId) return fail(res, 400, '缺少机构参数');
+    if (!lead.name || !lead.phone) return fail(res, 400, '姓名和联系电话不能为空');
+    if (!lead.source) return fail(res, 400, '请选择线索来源');
+    if (lead.status !== 'pending' && lead.status !== 'following' && lead.status !== 'enrolled' && lead.status !== 'lost') {
+      return fail(res, 400, '无效的线索状态');
+    }
+
+    const [result] = await pool.execute(
+      `INSERT INTO leads (institution_id, name, phone, source, status, owner_id, intent_course, remark)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [institutionId, lead.name, lead.phone, lead.source, lead.status, lead.owner_id, lead.intent_course, lead.remark],
+    );
+    ok(res, { id: result.insertId }, '新增成功');
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/:id', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return fail(res, 400, '无效的线索 ID');
+    const { lead, allowed } = await canManageLead(req, id);
+    if (!lead) return fail(res, 404, '线索不存在');
+    if (!allowed) return fail(res, 403, '只能操作自己名下的线索');
+
+    const body = req.body || {};
+    const fields = {};
+    if (body.name !== undefined) {
+      fields.name = String(body.name).trim();
+      if (!fields.name) return fail(res, 400, '姓名不能为空');
+    }
+    if (body.phone !== undefined) {
+      fields.phone = String(body.phone).trim();
+      if (!fields.phone) return fail(res, 400, '联系电话不能为空');
+    }
+    if (body.source !== undefined) {
+      fields.source = String(body.source).trim();
+      if (!fields.source) return fail(res, 400, '请选择线索来源');
+    }
+    if (body.status !== undefined) {
+      const status = String(body.status).trim();
+      if (!['pending', 'following', 'enrolled', 'lost'].includes(status)) {
+        return fail(res, 400, '无效的线索状态');
+      }
+      fields.status = status;
+    }
+    if (body.intent_course !== undefined) fields.intent_course = String(body.intent_course).trim();
+    if (body.remark !== undefined) fields.remark = String(body.remark).trim();
+
+    const sets = Object.keys(fields).map((key) => `${key} = ?`);
+    if (sets.length === 0) return fail(res, 400, '没有需要更新的字段');
+    await pool.execute(
+      `UPDATE leads SET ${sets.join(', ')} WHERE id = ?`,
+      [...Object.values(fields), id],
+    );
+    ok(res, null, '更新成功');
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/:id', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return fail(res, 400, '无效的线索 ID');
+    const { lead, allowed } = await canManageLead(req, id);
+    if (!lead) return fail(res, 404, '线索不存在');
+    if (!allowed) return fail(res, 403, '只能操作自己名下的线索');
+
+    await pool.execute('UPDATE leads SET deleted_at = NOW() WHERE id = ?', [id]);
+    ok(res, null, '删除成功');
+  } catch (err) {
+    next(err);
+  }
+});
+
+export default router;
