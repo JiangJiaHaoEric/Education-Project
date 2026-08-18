@@ -8,6 +8,8 @@ export interface LeadQuery {
   status?: string
   source?: string
   institution_id?: number
+  /** 1 = 只看跟进销售为空的待分配线索 */
+  unassigned?: number
 }
 
 export function getLeadsApi(params: LeadQuery) {
@@ -24,4 +26,8 @@ export function updateLeadApi(id: number, data: Partial<LeadPayload>) {
 
 export function deleteLeadApi(id: number) {
   return http.delete(`/leads/${id}`) as Promise<null>
+}
+
+export function assignLeadsApi(ids: number[], ownerId: number) {
+  return http.post('/leads/assign', { ids, owner_id: ownerId }) as Promise<{ updated: number }>
 }

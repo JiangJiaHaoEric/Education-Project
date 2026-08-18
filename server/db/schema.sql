@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS leads (
   phone VARCHAR(20) NOT NULL,
   source VARCHAR(50) NOT NULL COMMENT '线索来源（字典 lead_source）',
   status VARCHAR(50) NOT NULL DEFAULT '待跟进' COMMENT '线索状态（字典 lead_status）',
-  owner_id INT UNSIGNED NOT NULL COMMENT '跟进销售',
+  owner_id INT UNSIGNED DEFAULT NULL COMMENT '跟进销售（空=待分配）',
   intent_course VARCHAR(100) DEFAULT NULL,
   remark VARCHAR(500) DEFAULT NULL,
   deleted_at DATETIME DEFAULT NULL,

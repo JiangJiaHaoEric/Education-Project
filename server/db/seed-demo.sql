@@ -19,7 +19,9 @@ INSERT INTO leads (institution_id, name, phone, source, status, owner_id, intent
 (1, '小丽', '13700000001', 'dianping', 'pending', 3, '数据结构', '咨询暑期班'),
 (1, '小华', '13700000002', 'referral', 'following', 3, '高等数学', '由小红家长推荐'),
 (1, '小宇', '13700000003', 'walkin', 'enrolled', 3, '大学英语', '已报名待建档'),
-(1, '小峰', '13700000004', 'cross', 'lost', 3, '', '价格未谈拢')
+(1, '小峰', '13700000004', 'cross', 'lost', 3, '', '价格未谈拢'),
+(1, '小雅', '13700000005', 'ad', 'pending', NULL, '少儿编程', '线上广告，待分配'),
+(1, '小泽', '13700000006', 'walkin', 'pending', NULL, '数学培优', '前台登记，待分配')
 ON DUPLICATE KEY UPDATE status = VALUES(status), remark = VALUES(remark);
 
 -- 示例评价（老师 id=4）

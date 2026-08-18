@@ -22,9 +22,9 @@ router.get('/', requireRole('super_admin', 'principal'), async (req, res, next) 
     if (req.user.role === 'principal') {
       where.push('u.institution_id = ?');
       params.push(req.user.institution_id);
-    } else if (req.query.institutionId) {
+    } else if (req.query.institution_id) {
       where.push('u.institution_id = ?');
-      params.push(Number(req.query.institutionId));
+      params.push(Number(req.query.institution_id));
     }
     if (keyword) {
       where.push('(u.username LIKE ? OR u.name LIKE ? OR u.phone LIKE ?)');
@@ -61,11 +61,26 @@ router.get('/', requireRole('super_admin', 'principal'), async (req, res, next) 
 router.get('/teachers', requireRole('super_admin', 'principal', 'sales', 'teacher'), async (req, res, next) => {
   try {
     const institutionId =
-      req.user.role === 'super_admin' ? Number(req.query.institutionId) : req.user.institution_id;
+      req.user.role === 'super_admin' ? Number(req.query.institution_id) : req.user.institution_id;
     if (!institutionId) return fail(res, 400, '缺少机构参数');
     const [rows] = await pool.execute(
       'SELECT id, name, phone FROM users WHERE role = ? AND institution_id = ? AND status = 1',
       ['teacher', institutionId],
+    );
+    ok(res, rows);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/sales', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+  try {
+    const institutionId =
+      req.user.role === 'super_admin' ? Number(req.query.institution_id) : req.user.institution_id;
+    if (!institutionId) return fail(res, 400, '缺少机构参数');
+    const [rows] = await pool.execute(
+      'SELECT id, name, phone FROM users WHERE role = ? AND institution_id = ? AND status = 1',
+      ['sales', institutionId],
     );
     ok(res, rows);
   } catch (err) {

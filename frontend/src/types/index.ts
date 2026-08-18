@@ -68,8 +68,8 @@ export interface Lead {
   phone: string
   source: string
   status: string
-  owner_id: number
-  owner_name: string
+  owner_id: number | null
+  owner_name: string | null
   intent_course: string
   remark: string
   created_at: string

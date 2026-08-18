@@ -1,68 +1,123 @@
 <template>
   <a-card>
-    <div class="toolbar">
-      <a-space wrap>
-        <a-input-search
-          v-model:value="keyword"
-          placeholder="搜索姓名 / 电话"
-          allow-clear
-          style="width: 220px"
-          @search="onSearch"
-        />
-        <a-select v-model:value="statusFilter" placeholder="状态" allow-clear style="width: 120px" @change="onSearch">
-          <a-select-option v-for="s in statusOptions" :key="s.item_key" :value="s.item_key">
-            {{ s.item_value }}
-          </a-select-option>
-        </a-select>
-        <a-select v-model:value="sourceFilter" placeholder="来源" allow-clear style="width: 130px" @change="onSearch">
-          <a-select-option v-for="s in sourceOptions" :key="s.item_key" :value="s.item_key">
-            {{ s.item_value }}
-          </a-select-option>
-        </a-select>
-        <a-select
-          v-if="isSuper"
-          v-model:value="institutionFilter"
-          placeholder="机构"
-          allow-clear
-          style="width: 180px"
-          @change="onSearch"
-        >
-          <a-select-option v-for="i in institutions" :key="i.id" :value="i.id">{{ i.name }}</a-select-option>
-        </a-select>
-      </a-space>
-      <a-button type="primary" @click="openCreate">
-        <template #icon><PlusOutlined /></template>
-        新增线索
-      </a-button>
-    </div>
+    <template v-if="mode === 'list'">
+      <div class="toolbar">
+        <a-space wrap>
+          <a-input-search
+            v-model:value="keyword"
+            placeholder="搜索姓名 / 电话"
+            allow-clear
+            style="width: 220px"
+            @search="onSearch"
+          />
+          <a-select v-model:value="statusFilter" placeholder="状态" allow-clear style="width: 120px" @change="onSearch">
+            <a-select-option v-for="s in statusOptions" :key="s.item_key" :value="s.item_key">
+              {{ s.item_value }}
+            </a-select-option>
+          </a-select>
+          <a-select v-model:value="sourceFilter" placeholder="来源" allow-clear style="width: 130px" @change="onSearch">
+            <a-select-option v-for="s in sourceOptions" :key="s.item_key" :value="s.item_key">
+              {{ s.item_value }}
+            </a-select-option>
+          </a-select>
+          <a-select
+            v-if="isSuper"
+            v-model:value="institutionFilter"
+            placeholder="机构"
+            allow-clear
+            style="width: 180px"
+            @change="onSearch"
+          >
+            <a-select-option v-for="i in institutions" :key="i.id" :value="i.id">{{ i.name }}</a-select-option>
+          </a-select>
+        </a-space>
+        <a-space>
+          <a-button v-if="canAssign" @click="enterAssignMode">
+            <template #icon><AppIcon name="lead" :size="14" mono /></template>
+            线索分配
+          </a-button>
+          <a-button type="primary" @click="openCreate">
+            <template #icon><PlusOutlined /></template>
+            新增线索
+          </a-button>
+        </a-space>
+      </div>
 
-    <a-table
-      row-key="id"
-      :loading="loading"
-      :columns="columns"
-      :data-source="list"
-      :pagination="pagination"
-      @change="onTableChange"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'source'">
-          <a-tag>{{ sourceMap[record.source] || record.source }}</a-tag>
+      <a-table
+        row-key="id"
+        :loading="loading"
+        :columns="columns"
+        :data-source="list"
+        :pagination="pagination"
+        @change="onTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'source'">
+            <a-tag>{{ sourceMap[record.source] || record.source }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'status'">
+            <a-tag :color="statusColors[record.status] || 'default'">
+              {{ statusMap[record.status] || record.status }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space>
+              <a @click="openEdit(record)">编辑</a>
+              <a-popconfirm title="确定删除该线索？" @confirm="onDelete(record)">
+                <a class="danger">删除</a>
+              </a-popconfirm>
+            </a-space>
+          </template>
         </template>
-        <template v-else-if="column.key === 'status'">
-          <a-tag :color="statusColors[record.status] || 'default'">
-            {{ statusMap[record.status] || record.status }}
-          </a-tag>
+      </a-table>
+    </template>
+
+    <template v-else>
+      <div class="toolbar">
+        <div class="assign-title">
+          <AppIcon name="lead" :size="16" mono />
+          <span>待分配线索（跟进销售为空）</span>
+          <a class="assign-back" @click="mode = 'list'">返回线索列表</a>
+        </div>
+        <a-space>
+          <a-select
+            v-if="isSuper"
+            v-model:value="institutionFilter"
+            placeholder="机构"
+            allow-clear
+            style="width: 180px"
+            @change="onAssignSearch"
+          >
+            <a-select-option v-for="i in institutions" :key="i.id" :value="i.id">{{ i.name }}</a-select-option>
+          </a-select>
+          <a-button type="primary" :disabled="selectedRowKeys.length === 0" @click="openAssign">
+            <template #icon><AppIcon name="user" :size="14" mono /></template>
+            分配
+          </a-button>
+        </a-space>
+      </div>
+
+      <a-table
+        row-key="id"
+        :loading="assignLoading"
+        :columns="assignColumns"
+        :data-source="assignList"
+        :pagination="assignPagination"
+        :row-selection="rowSelection"
+        @change="onAssignTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'source'">
+            <a-tag>{{ sourceMap[record.source] || record.source }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'status'">
+            <a-tag :color="statusColors[record.status] || 'default'">
+              {{ statusMap[record.status] || record.status }}
+            </a-tag>
+          </template>
         </template>
-        <template v-else-if="column.key === 'action'">
-          <a-space>
-            <a @click="openEdit(record)">编辑</a>
-            <a-popconfirm title="确定删除该线索？" @confirm="onDelete(record)">
-              <a class="danger">删除</a>
-            </a-popconfirm>
-          </a-space>
-        </template>
-      </template>
-    </a-table>
+      </a-table>
+    </template>
 
     <a-modal
       v-model:open="modalOpen"
@@ -120,6 +175,24 @@
         </a-row>
       </a-form>
     </a-modal>
+
+    <a-modal
+      v-model:open="assignModalOpen"
+      title="线索分配"
+      :confirm-loading="assignSubmitting"
+      @ok="onAssignSubmit"
+    >
+      <a-form layout="vertical">
+        <a-form-item label="分配人">
+          <a-select v-model:value="assignOwnerId" placeholder="请选择销售">
+            <a-select-option v-for="s in salesOptions" :key="s.id" :value="s.id">
+              {{ s.name }}（{{ s.phone }}）
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <div class="assign-tip">将把选中的 {{ selectedRowKeys.length }} 条线索分配给该销售</div>
+      </a-form>
+    </a-modal>
   </a-card>
 </template>
 
@@ -129,9 +202,10 @@ import { message } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
 import type { Rule } from 'ant-design-vue/es/form'
 import { PlusOutlined } from '@ant-design/icons-vue'
-import { createLeadApi, deleteLeadApi, getLeadsApi, updateLeadApi } from '@/api/leads'
+import { assignLeadsApi, createLeadApi, deleteLeadApi, getLeadsApi, updateLeadApi } from '@/api/leads'
 import { getDictGroupedApi } from '@/api/dict'
 import { getInstitutionsAllApi } from '@/api/institutions'
+import { getSalesApi } from '@/api/users'
 import { useAuthStore } from '@/stores/auth'
 import type { DictOption, Lead } from '@/types'
 
@@ -156,6 +230,8 @@ const columns = [
 
 const auth = useAuthStore()
 const isSuper = computed(() => auth.user?.role === 'super_admin')
+const canAssign = computed(() => auth.user?.role === 'principal' || auth.user?.role === 'super_admin')
+const mode = ref<'list' | 'assign'>('list')
 
 const loading = ref(false)
 const list = ref<Lead[]>([])
@@ -178,6 +254,34 @@ const pagination = computed(() => ({
   total: total.value,
   showSizeChanger: true,
   showTotal: (t: number) => `共 ${t} 条`,
+}))
+
+const assignLoading = ref(false)
+const assignList = ref<Lead[]>([])
+const assignTotal = ref(0)
+const assignPage = ref(1)
+const assignPageSize = ref(10)
+const selectedRowKeys = ref<number[]>([])
+const assignColumns = [
+  { title: '姓名', dataIndex: 'name', key: 'name', width: 100 },
+  { title: '联系电话', dataIndex: 'phone', key: 'phone', width: 130 },
+  { title: '来源', key: 'source', width: 110 },
+  { title: '状态', key: 'status', width: 100 },
+  { title: '意向课程', dataIndex: 'intent_course', key: 'intent_course', width: 130 },
+  { title: '创建时间', dataIndex: 'created_at', key: 'created_at', width: 180 },
+]
+const assignPagination = computed(() => ({
+  current: assignPage.value,
+  pageSize: assignPageSize.value,
+  total: assignTotal.value,
+  showSizeChanger: true,
+  showTotal: (t: number) => `共 ${t} 条`,
+}))
+const rowSelection = computed(() => ({
+  selectedRowKeys: selectedRowKeys.value,
+  onChange: (keys: (string | number)[]) => {
+    selectedRowKeys.value = keys.map(Number)
+  },
 }))
 
 async function load() {
@@ -209,6 +313,89 @@ function onTableChange(pag: { current?: number; pageSize?: number }) {
   page.value = pag.current || 1
   pageSize.value = pag.pageSize || 10
   load()
+}
+
+async function loadAssign() {
+  assignLoading.value = true
+  try {
+    const data = await getLeadsApi({
+      page: assignPage.value,
+      pageSize: assignPageSize.value,
+      unassigned: 1,
+      institution_id: institutionFilter.value,
+    })
+    assignList.value = data.list
+    assignTotal.value = data.total
+    const ids = new Set(data.list.map((item) => item.id))
+    selectedRowKeys.value = selectedRowKeys.value.filter((key) => ids.has(key))
+  } catch {
+    // 拦截器已提示
+  } finally {
+    assignLoading.value = false
+  }
+}
+
+function enterAssignMode() {
+  mode.value = 'assign'
+  assignPage.value = 1
+  selectedRowKeys.value = []
+  loadAssign()
+}
+
+function onAssignSearch() {
+  assignPage.value = 1
+  loadAssign()
+}
+
+function onAssignTableChange(pag: { current?: number; pageSize?: number }) {
+  assignPage.value = pag.current || 1
+  assignPageSize.value = pag.pageSize || 10
+  loadAssign()
+}
+
+const assignModalOpen = ref(false)
+const assignSubmitting = ref(false)
+const salesOptions = ref<{ id: number; name: string; phone: string }[]>([])
+const assignOwnerId = ref<number | undefined>()
+
+async function openAssign() {
+  assignOwnerId.value = undefined
+  if (isSuper.value && !institutionFilter.value) {
+    message.warning('请先选择机构，再获取分配人列表')
+    return
+  }
+  try {
+    salesOptions.value = await getSalesApi(institutionFilter.value)
+  } catch {
+    return
+  }
+  if (salesOptions.value.length === 0) {
+    message.warning('本机构暂无启用状态的销售')
+    return
+  }
+  assignModalOpen.value = true
+}
+
+async function onAssignSubmit() {
+  if (!assignOwnerId.value) {
+    message.warning('请选择分配人')
+    return
+  }
+  assignSubmitting.value = true
+  try {
+    const result = await assignLeadsApi(selectedRowKeys.value, assignOwnerId.value)
+    message.success(result.updated > 0 ? `已分配 ${result.updated} 条线索` : '没有可分配的线索')
+    assignModalOpen.value = false
+    if (assignList.value.length === selectedRowKeys.value.length && assignPage.value > 1) {
+      assignPage.value -= 1
+    }
+    selectedRowKeys.value = []
+    loadAssign()
+  } catch {
+    // 拦截器已提示
+  } finally {
+    assignSubmitting.value = false
+  }
 }
 
 const formRef = ref<FormInstance>()
@@ -321,5 +508,19 @@ onMounted(async () => {
 }
 .danger {
   color: #ff4d4f;
+}
+.assign-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.assign-back {
+  font-weight: 400;
+  font-size: 13px;
+}
+.assign-tip {
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 13px;
 }
 </style>

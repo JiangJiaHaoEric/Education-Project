@@ -29,6 +29,12 @@ export function getTeachersApi(institutionId: number) {
   >
 }
 
+export function getSalesApi(institutionId?: number) {
+  return http.get('/users/sales', {
+    params: institutionId ? { institution_id: institutionId } : undefined,
+  }) as Promise<{ id: number; name: string; phone: string }[]>
+}
+
 export function createUserApi(data: UserPayload) {
   return http.post('/users', data) as Promise<{ id: number }>
 }

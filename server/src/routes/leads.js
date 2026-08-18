@@ -14,6 +14,15 @@ function resolveInstitution(req, query) {
   return req.user.institution_id;
 }
 
+async function resolveOwner(ownerId, institutionId) {
+  if (!Number.isInteger(ownerId)) return null;
+  const [rows] = await pool.execute(
+    'SELECT id FROM users WHERE id = ? AND role = ? AND status = 1 AND institution_id = ?',
+    [ownerId, 'sales', institutionId],
+  );
+  return rows.length > 0 ? rows[0] : null;
+}
+
 async function canManageLead(req, id) {
   const [rows] = await pool.execute(
     'SELECT id, institution_id, owner_id FROM leads WHERE id = ? AND deleted_at IS NULL',
@@ -35,6 +44,7 @@ router.get('/', requireRole('super_admin', 'principal', 'sales'), async (req, re
     const keyword = String(req.query.keyword || '').trim();
     const status = String(req.query.status || '').trim();
     const source = String(req.query.source || '').trim();
+    const unassigned = String(req.query.unassigned || '') === '1';
     const institutionId = resolveInstitution(req, req.query);
 
     const where = ['l.deleted_at IS NULL'];
@@ -42,6 +52,9 @@ router.get('/', requireRole('super_admin', 'principal', 'sales'), async (req, re
     if (req.user.role === 'sales') {
       where.push('l.owner_id = ?');
       params.push(req.user.id);
+    }
+    if (unassigned) {
+      where.push('l.owner_id IS NULL');
     }
     if (institutionId) {
       where.push('l.institution_id = ?');
@@ -95,7 +108,7 @@ router.post('/', requireRole('super_admin', 'principal', 'sales'), async (req, r
       status: String(body.status || 'pending').trim(),
       intent_course: String(body.intent_course || '').trim(),
       remark: String(body.remark || '').trim(),
-      owner_id: req.user.role === 'super_admin' ? Number(body.owner_id) || req.user.id : req.user.id,
+      owner_id: null,
     };
 
     if (!institutionId) return fail(res, 400, '缺少机构参数');
@@ -105,12 +118,66 @@ router.post('/', requireRole('super_admin', 'principal', 'sales'), async (req, r
       return fail(res, 400, '无效的线索状态');
     }
 
+    if (req.user.role === 'sales') {
+      lead.owner_id = req.user.id;
+    } else if (body.owner_id !== undefined && body.owner_id !== null && body.owner_id !== '') {
+      const ownerId = Number(body.owner_id);
+      if (!Number.isInteger(ownerId)) return fail(res, 400, '无效的跟进销售');
+      const owner = await resolveOwner(ownerId, institutionId);
+      if (!owner) return fail(res, 400, '跟进销售必须是本机构启用状态的销售');
+      lead.owner_id = ownerId;
+    }
+
     const [result] = await pool.execute(
       `INSERT INTO leads (institution_id, name, phone, source, status, owner_id, intent_course, remark)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [institutionId, lead.name, lead.phone, lead.source, lead.status, lead.owner_id, lead.intent_course, lead.remark],
     );
     ok(res, { id: result.insertId }, '新增成功');
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/assign', requireRole('super_admin', 'principal'), async (req, res, next) => {
+  try {
+    const rawIds = Array.isArray(req.body && req.body.ids) ? req.body.ids : [];
+    const ids = [...new Set(rawIds.map((id) => Number(id)).filter((id) => Number.isInteger(id)))];
+    const ownerId = Number(req.body && req.body.owner_id);
+    if (ids.length === 0) return fail(res, 400, '请选择要分配的线索');
+    if (!Number.isInteger(ownerId)) return fail(res, 400, '请选择分配人');
+
+    const [ownerRows] = await pool.execute(
+      'SELECT id, institution_id FROM users WHERE id = ? AND role = ? AND status = 1',
+      [ownerId, 'sales'],
+    );
+    if (ownerRows.length === 0) return fail(res, 400, '分配人必须是启用状态的销售');
+    const owner = ownerRows[0];
+    if (req.user.role === 'principal' && owner.institution_id !== req.user.institution_id) {
+      return fail(res, 403, '只能将线索分配给本机构的销售');
+    }
+    if (!owner.institution_id) return fail(res, 400, '该销售未归属任何机构，无法分配');
+
+    const placeholders = ids.map(() => '?').join(', ');
+    const where = ['deleted_at IS NULL', 'owner_id IS NULL', `id IN (${placeholders})`];
+    const params = [...ids];
+    if (req.user.role === 'principal') {
+      where.push('institution_id = ?');
+      params.push(req.user.institution_id);
+    } else {
+      where.push('institution_id = ?');
+      params.push(owner.institution_id);
+    }
+
+    const [result] = await pool.execute(
+      `UPDATE leads SET owner_id = ? WHERE ${where.join(' AND ')}`,
+      [ownerId, ...params],
+    );
+    ok(
+      res,
+      { updated: result.affectedRows },
+      result.affectedRows > 0 ? `已分配 ${result.affectedRows} 条线索` : '没有可分配的线索',
+    );
   } catch (err) {
     next(err);
   }
