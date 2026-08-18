@@ -128,10 +128,8 @@
           </a-col>
           <template v-if="!studentEditingId">
             <a-col :span="12">
-              <a-form-item label="报名课程" name="course_id">
-                <a-select v-model:value="studentForm.course_id" placeholder="请选择课程">
-                  <a-select-option v-for="c in courseOptions" :key="c.id" :value="c.id">{{ c.name }}</a-select-option>
-                </a-select>
+              <a-form-item label="报名课程" name="course_name">
+                <a-input v-model:value="studentForm.course_name" placeholder="请输入课程名称" />
               </a-form-item>
             </a-col>
             <a-col :span="12">
@@ -179,10 +177,8 @@
       @ok="onEnrollSubmit"
     >
       <a-form ref="enrollFormRef" :model="enrollForm" :rules="enrollRules" layout="vertical">
-        <a-form-item v-if="!enrollEditingId" label="课程" name="course_id">
-          <a-select v-model:value="enrollForm.course_id" placeholder="请选择课程">
-            <a-select-option v-for="c in courseOptions" :key="c.id" :value="c.id">{{ c.name }}</a-select-option>
-          </a-select>
+        <a-form-item v-if="!enrollEditingId" label="课程" name="course_name">
+          <a-input v-model:value="enrollForm.course_name" placeholder="请输入课程名称" />
         </a-form-item>
         <a-row :gutter="16">
           <a-col :span="12">
@@ -378,7 +374,7 @@ const emptyStudentForm = {
   name: '',
   parent_phone: '',
   teacher_id: undefined as number | undefined,
-  course_id: undefined as number | undefined,
+  course_name: '',
   pay_amount: 0,
   pay_method: undefined as string | undefined,
   pay_time: dayjs() as Dayjs | null,
@@ -391,7 +387,7 @@ const studentRules: Record<string, Rule[]> = {
   name: [{ required: true, message: '请输入学员姓名', trigger: 'blur' }],
   parent_phone: [{ required: true, message: '请输入家长电话', trigger: 'blur' }],
   teacher_id: [{ required: true, message: '请选择指定老师', trigger: 'change' }],
-  course_id: [{ required: true, message: '请选择报名课程', trigger: 'change' }],
+  course_name: [{ required: true, message: '请输入报名课程', trigger: 'blur' }],
   pay_method: [{ required: true, message: '请选择缴费方式', trigger: 'change' }],
 }
 
@@ -412,7 +408,7 @@ function openEdit(record: Student) {
     name: record.name,
     parent_phone: record.parent_phone,
     teacher_id: record.teacher_id,
-    course_id: undefined,
+    course_name: '',
     pay_amount: 0,
     pay_method: undefined,
     pay_time: dayjs(),
@@ -441,11 +437,16 @@ async function onStudentSubmit() {
       })
       message.success('更新成功')
     } else {
+      const matchedCourse = courseOptions.value.find((c) => c.name === studentForm.course_name.trim())
+      if (!matchedCourse) {
+        message.error('课程不存在，请检查课程名称')
+        return
+      }
       await createStudentApi({
         name: studentForm.name,
         parent_phone: studentForm.parent_phone,
         teacher_id: studentForm.teacher_id as number,
-        course_id: studentForm.course_id as number,
+        course_id: matchedCourse.id,
         pay_amount: studentForm.pay_amount,
         pay_method: studentForm.pay_method as string,
         pay_time: studentForm.pay_time ? studentForm.pay_time.format('YYYY-MM-DD HH:mm:ss') : undefined,
@@ -480,6 +481,7 @@ const enrollEditingId = ref<number | null>(null)
 const enrollStudentId = ref<number | null>(null)
 
 const emptyEnrollForm = {
+  course_name: '',
   course_id: undefined as number | undefined,
   status: 'studying',
   pay_amount: 0,
@@ -488,7 +490,7 @@ const emptyEnrollForm = {
 }
 const enrollForm = reactive({ ...emptyEnrollForm })
 const enrollRules: Record<string, Rule[]> = {
-  course_id: [{ required: true, message: '请选择课程', trigger: 'change' }],
+  course_name: [{ required: true, message: '请输入课程名称', trigger: 'blur' }],
   pay_method: [{ required: true, message: '请选择缴费方式', trigger: 'change' }],
 }
 
@@ -508,6 +510,7 @@ function openEditEnroll(record: Student, enroll: Enrollment) {
   enrollStudentId.value = record.id
   Object.assign(enrollForm, {
     course_id: enroll.course_id,
+    course_name: enroll.course_name || '',
     status: enroll.status === '在读' ? 'studying' : enroll.status === '停课' ? 'paused' : 'graduated',
     pay_amount: enroll.pay_amount,
     pay_method: enroll.pay_method,
@@ -526,6 +529,14 @@ async function onEnrollSubmit() {
   if (!enrollStudentId.value) return
   submitting.value = true
   try {
+    if (!enrollEditingId.value) {
+      const matchedCourse = courseOptions.value.find((c) => c.name === enrollForm.course_name.trim())
+      if (!matchedCourse) {
+        message.error('课程不存在，请检查课程名称')
+        return
+      }
+      enrollForm.course_id = matchedCourse.id
+    }
     const payload = {
       course_id: enrollForm.course_id,
       status: enrollForm.status,

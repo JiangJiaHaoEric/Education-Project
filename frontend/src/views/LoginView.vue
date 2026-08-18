@@ -67,7 +67,8 @@ async function onSubmit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #1677ff 0%, #0958d9 100%);
+  /* background: linear-gradient(135deg, rgba(22, 119, 255, 0.55) 0%, rgb(204 208 219 / 78%) 100%), url(/login-bg.webp) center / cover no-repeat; */
+  background: url(/login-bg.webp) center / cover no-repeat;
 }
 .login-card {
   width: 380px;
