@@ -86,6 +86,16 @@ export interface LeadPayload {
   institution_id?: number
 }
 
+export interface LeadEnrollPayload {
+  course_id: number
+  teacher_id: number
+  pay_amount: number
+  pay_method: string
+  sign_sales_id: number
+  channel: string
+  pay_time?: string
+}
+
 export interface Enrollment {
   id: number
   student_id: number

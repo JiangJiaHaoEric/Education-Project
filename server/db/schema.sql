@@ -91,12 +91,16 @@ CREATE TABLE IF NOT EXISTS student_courses (
   pay_amount DECIMAL(10, 2) NOT NULL DEFAULT 0,
   pay_time DATETIME NOT NULL,
   pay_method VARCHAR(20) NOT NULL COMMENT '现金/微信/支付宝/刷卡（字典 pay_method）',
+  sign_sales_id INT UNSIGNED DEFAULT NULL COMMENT '签约销售',
+  channel VARCHAR(50) DEFAULT NULL COMMENT '渠道来源（字典 lead_source）',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uk_student_course (student_id, course_id),
   KEY idx_institution (institution_id),
-  KEY idx_course (course_id)
+  KEY idx_course (course_id),
+  KEY idx_pay_time (pay_time),
+  KEY idx_sign_sales (sign_sales_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- 课程

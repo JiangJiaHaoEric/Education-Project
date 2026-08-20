@@ -99,6 +99,7 @@ pnpm dev:web          # 前端 http://localhost:5173
 | POST/PUT/DELETE | `/api/dict` `/api/dict/:id` | 字典项维护（仅超管） | 是 |
 | GET/POST | `/api/leads` | 线索列表（销售仅自己）/ 新增 | 是 |
 | PUT/DELETE | `/api/leads/:id` | 更新 / 删除线索（软删除） | 是 |
+| POST | `/api/leads/enroll` | 线索批量报名（自动建档学员，仅未报名线索） | 是 |
 | GET/POST | `/api/students` | 学员列表 / 建档（含报名缴费） | 是 |
 | PUT/DELETE | `/api/students/:id` | 更新 / 删除学员（软删除） | 是 |
 | POST/PUT/DELETE | `/api/students/:id/courses` | 添加 / 更新 / 删除报名记录 | 是 |

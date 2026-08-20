@@ -1,5 +1,5 @@
 import http from './http'
-import type { Lead, LeadPayload, PageResult } from '@/types'
+import type { Lead, LeadEnrollPayload, LeadPayload, PageResult } from '@/types'
 
 export interface LeadQuery {
   page: number
@@ -30,4 +30,8 @@ export function deleteLeadApi(id: number) {
 
 export function assignLeadsApi(ids: number[], ownerId: number) {
   return http.post('/leads/assign', { ids, owner_id: ownerId }) as Promise<{ updated: number }>
+}
+
+export function enrollLeadsApi(ids: number[], data: LeadEnrollPayload) {
+  return http.post('/leads/enroll', { ids, ...data }) as Promise<{ created: number }>
 }

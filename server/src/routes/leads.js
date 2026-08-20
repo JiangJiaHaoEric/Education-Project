@@ -183,6 +183,111 @@ router.post('/assign', requireRole('super_admin', 'principal'), async (req, res,
   }
 });
 
+router.post('/enroll', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const body = req.body || {};
+    const rawIds = Array.isArray(body.ids) ? body.ids : [];
+    const ids = [...new Set(rawIds.map((id) => Number(id)).filter((id) => Number.isInteger(id)))];
+    const courseId = Number(body.course_id);
+    const teacherId = Number(body.teacher_id);
+    const signSalesId = Number(body.sign_sales_id);
+    const payAmount = Number(body.pay_amount) || 0;
+    const payMethod = String(body.pay_method || '').trim();
+    const channel = String(body.channel || '').trim();
+    const payTime =
+      body.pay_time || new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+    if (ids.length === 0) return fail(res, 400, '请选择要报名的线索');
+    if (!Number.isInteger(courseId)) return fail(res, 400, '请选择报名课程');
+    if (!Number.isInteger(teacherId)) return fail(res, 400, '请选择老师');
+    if (!Number.isInteger(signSalesId)) return fail(res, 400, '请选择签约销售');
+    if (!payMethod) return fail(res, 400, '请选择缴费方式');
+    if (!channel) return fail(res, 400, '请选择渠道来源');
+    if (payAmount < 0) return fail(res, 400, '费用不能为负数');
+
+    await conn.beginTransaction();
+
+    const placeholders = ids.map(() => '?').join(', ');
+    const leadWhere = ['deleted_at IS NULL', "status <> 'enrolled'", `id IN (${placeholders})`];
+    const leadParams = [...ids];
+    if (req.user.role === 'sales') {
+      leadWhere.push('owner_id = ?');
+      leadParams.push(req.user.id);
+    }
+    const [leadRows] = await conn.query(
+      `SELECT id, institution_id, name, phone, remark FROM leads WHERE ${leadWhere.join(' AND ')}`,
+      leadParams,
+    );
+    if (leadRows.length !== ids.length) {
+      await conn.rollback();
+      return fail(res, 400, '所选线索中包含已报名、已删除或无权限操作的线索，请刷新后重试');
+    }
+
+    const institutions = new Set(leadRows.map((l) => l.institution_id));
+    if (institutions.size !== 1) {
+      await conn.rollback();
+      return fail(res, 400, '所选线索必须属于同一机构');
+    }
+    const institutionId = leadRows[0].institution_id;
+    if (req.user.role !== 'super_admin' && institutionId !== req.user.institution_id) {
+      await conn.rollback();
+      return fail(res, 403, '只能为本机构的线索报名');
+    }
+
+    const [courseRows] = await conn.execute(
+      'SELECT id FROM courses WHERE id = ? AND institution_id = ? AND status = 1 AND deleted_at IS NULL',
+      [courseId, institutionId],
+    );
+    if (courseRows.length === 0) {
+      await conn.rollback();
+      return fail(res, 400, '课程不存在、已停用或不属于该机构');
+    }
+    const [teacherRows] = await conn.execute(
+      'SELECT id FROM users WHERE id = ? AND role = ? AND status = 1 AND institution_id = ?',
+      [teacherId, 'teacher', institutionId],
+    );
+    if (teacherRows.length === 0) {
+      await conn.rollback();
+      return fail(res, 400, '老师不存在或不属于该机构');
+    }
+    const [salesRows] = await conn.execute(
+      'SELECT id FROM users WHERE id = ? AND role = ? AND status = 1 AND institution_id = ?',
+      [signSalesId, 'sales', institutionId],
+    );
+    if (salesRows.length === 0) {
+      await conn.rollback();
+      return fail(res, 400, '签约销售必须是本机构启用状态的销售');
+    }
+
+    const createdBy = req.user.role === 'super_admin' ? signSalesId : req.user.id;
+    let created = 0;
+    for (const lead of leadRows) {
+      const [studentResult] = await conn.execute(
+        `INSERT INTO students (institution_id, name, parent_phone, teacher_id, created_by, remark)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [institutionId, lead.name, lead.phone, teacherId, createdBy, lead.remark || ''],
+      );
+      await conn.execute(
+        `INSERT INTO student_courses
+           (institution_id, student_id, course_id, status, pay_amount, pay_time, pay_method, sign_sales_id, channel)
+         VALUES (?, ?, ?, '在读', ?, ?, ?, ?, ?)`,
+        [institutionId, studentResult.insertId, courseId, payAmount, payTime, payMethod, signSalesId, channel],
+      );
+      await conn.execute("UPDATE leads SET status = 'enrolled' WHERE id = ?", [lead.id]);
+      created += 1;
+    }
+
+    await conn.commit();
+    ok(res, { created }, `已为 ${created} 条线索完成报名`);
+  } catch (err) {
+    await conn.rollback();
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
 router.put('/:id', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);

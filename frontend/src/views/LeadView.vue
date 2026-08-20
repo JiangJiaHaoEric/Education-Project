@@ -32,6 +32,10 @@
           </a-select>
         </a-space>
         <a-space>
+          <a-button type="primary" :disabled="mainSelectedRowKeys.length === 0" @click="openEnroll">
+            <template #icon><UserAddOutlined /></template>
+            去报名
+          </a-button>
           <a-button v-if="canAssign" @click="enterAssignMode">
             <template #icon><AppIcon name="lead" :size="14" mono /></template>
             线索分配
@@ -49,6 +53,7 @@
         :columns="columns"
         :data-source="list"
         :pagination="pagination"
+        :row-selection="mainRowSelection"
         @change="onTableChange"
       >
         <template #bodyCell="{ column, record }">
@@ -193,6 +198,74 @@
         <div class="assign-tip">将把选中的 {{ selectedRowKeys.length }} 条线索分配给该销售</div>
       </a-form>
     </a-modal>
+
+    <a-modal
+      v-model:open="enrollModalOpen"
+      title="线索报名"
+      :confirm-loading="enrollSubmitting"
+      @ok="onEnrollSubmit"
+    >
+      <div class="enroll-tip">将为勾选的 {{ mainSelectedRowKeys.length }} 条线索建档并报名（姓名、电话取自线索）</div>
+      <a-form ref="enrollFormRef" :model="enrollForm" :rules="enrollRules" layout="vertical">
+        <a-form-item label="报名课程" name="course_id">
+          <a-select v-model:value="enrollForm.course_id" placeholder="请选择课程">
+            <a-select-option v-for="c in courseOptions" :key="c.id" :value="c.id">{{ c.name }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-row :gutter="16">
+          <a-col :span="12">
+            <a-form-item label="选择老师" name="teacher_id">
+              <a-select v-model:value="enrollForm.teacher_id" placeholder="请选择老师">
+                <a-select-option v-for="t in teacherOptions" :key="t.id" :value="t.id">{{ t.name }}</a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="费用" name="pay_amount">
+              <a-input-number
+                v-model:value="enrollForm.pay_amount"
+                :min="0"
+                :precision="2"
+                placeholder="报名费用"
+                style="width: 100%"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="支付方式" name="pay_method">
+              <a-select v-model:value="enrollForm.pay_method" placeholder="请选择">
+                <a-select-option v-for="m in payMethodOptions" :key="m.item_key" :value="m.item_key">
+                  {{ m.item_value }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="签约销售" name="sign_sales_id">
+              <a-select v-model:value="enrollForm.sign_sales_id" placeholder="请选择销售">
+                <a-select-option v-for="s in enrollSalesOptions" :key="s.id" :value="s.id">
+                  {{ s.name }}（{{ s.phone }}）
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="渠道来源" name="channel">
+              <a-select v-model:value="enrollForm.channel" placeholder="请选择">
+                <a-select-option v-for="s in sourceOptions" :key="s.item_key" :value="s.item_key">
+                  {{ s.item_value }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="报名时间" name="pay_time">
+              <a-date-picker v-model:value="enrollForm.pay_time" show-time format="YYYY-MM-DD HH:mm:ss" style="width: 100%" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+      </a-form>
+    </a-modal>
   </a-card>
 </template>
 
@@ -201,11 +274,20 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
 import type { Rule } from 'ant-design-vue/es/form'
-import { PlusOutlined } from '@ant-design/icons-vue'
-import { assignLeadsApi, createLeadApi, deleteLeadApi, getLeadsApi, updateLeadApi } from '@/api/leads'
+import dayjs, { type Dayjs } from 'dayjs'
+import { PlusOutlined, UserAddOutlined } from '@ant-design/icons-vue'
+import {
+  assignLeadsApi,
+  createLeadApi,
+  deleteLeadApi,
+  enrollLeadsApi,
+  getLeadsApi,
+  updateLeadApi,
+} from '@/api/leads'
+import { getCoursesAllApi } from '@/api/courses'
 import { getDictGroupedApi } from '@/api/dict'
 import { getInstitutionsAllApi } from '@/api/institutions'
-import { getSalesApi } from '@/api/users'
+import { getSalesApi, getTeachersApi } from '@/api/users'
 import { useAuthStore } from '@/stores/auth'
 import type { DictOption, Lead } from '@/types'
 
@@ -238,6 +320,7 @@ const list = ref<Lead[]>([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
+const mainSelectedRowKeys = ref<number[]>([])
 const keyword = ref('')
 const statusFilter = ref<string | undefined>()
 const sourceFilter = ref<string | undefined>()
@@ -254,6 +337,14 @@ const pagination = computed(() => ({
   total: total.value,
   showSizeChanger: true,
   showTotal: (t: number) => `共 ${t} 条`,
+}))
+
+const mainRowSelection = computed(() => ({
+  selectedRowKeys: mainSelectedRowKeys.value,
+  getCheckboxProps: (record: Lead) => ({ disabled: record.status === 'enrolled' }),
+  onChange: (keys: (string | number)[]) => {
+    mainSelectedRowKeys.value = keys.map(Number)
+  },
 }))
 
 const assignLoading = ref(false)
@@ -297,10 +388,121 @@ async function load() {
     })
     list.value = data.list
     total.value = data.total
+    const ids = new Set(data.list.map((item) => item.id))
+    mainSelectedRowKeys.value = mainSelectedRowKeys.value.filter((key) => ids.has(key))
   } catch {
     // 拦截器已提示
   } finally {
     loading.value = false
+  }
+}
+
+function currentInstitutionId(): number | undefined {
+  return isSuper.value ? institutionFilter.value : auth.user?.institution_id || undefined
+}
+
+const enrollFormRef = ref<FormInstance>()
+const enrollModalOpen = ref(false)
+const enrollSubmitting = ref(false)
+const courseOptions = ref<{ id: number; name: string }[]>([])
+const teacherOptions = ref<{ id: number; name: string }[]>([])
+const enrollSalesOptions = ref<{ id: number; name: string; phone: string }[]>([])
+const payMethodOptions = ref<DictOption[]>([])
+
+const emptyEnrollForm = {
+  course_id: undefined as number | undefined,
+  teacher_id: undefined as number | undefined,
+  pay_amount: 0,
+  pay_method: undefined as string | undefined,
+  sign_sales_id: undefined as number | undefined,
+  channel: undefined as string | undefined,
+  pay_time: dayjs() as Dayjs | null,
+}
+const enrollForm = reactive({ ...emptyEnrollForm })
+const enrollRules: Record<string, Rule[]> = {
+  course_id: [{ required: true, message: '请选择报名课程', trigger: 'change' }],
+  teacher_id: [{ required: true, message: '请选择老师', trigger: 'change' }],
+  pay_amount: [{ required: true, message: '请输入费用', trigger: 'change' }],
+  pay_method: [{ required: true, message: '请选择支付方式', trigger: 'change' }],
+  sign_sales_id: [{ required: true, message: '请选择签约销售', trigger: 'change' }],
+  channel: [{ required: true, message: '请选择渠道来源', trigger: 'change' }],
+}
+
+async function openEnroll() {
+  const selected = list.value.filter((r) => mainSelectedRowKeys.value.includes(r.id))
+  if (selected.length === 0) {
+    message.warning('请先勾选要报名的线索')
+    return
+  }
+  const instId = currentInstitutionId()
+  if (!instId) {
+    message.warning('请先选择机构，再获取课程/老师/销售列表')
+    return
+  }
+  try {
+    const [courses, teachers, sales] = await Promise.all([
+      getCoursesAllApi(instId),
+      getTeachersApi(instId),
+      getSalesApi(instId),
+    ])
+    courseOptions.value = courses
+    teacherOptions.value = teachers
+    enrollSalesOptions.value = sales
+  } catch {
+    return
+  }
+  if (courseOptions.value.length === 0) {
+    message.warning('本机构暂无启用状态的课程，请先维护课程')
+    return
+  }
+  if (teacherOptions.value.length === 0) {
+    message.warning('本机构暂无启用状态的老师')
+    return
+  }
+  if (enrollSalesOptions.value.length === 0) {
+    message.warning('本机构暂无启用状态的销售')
+    return
+  }
+  const onlyOne = selected.length === 1 ? selected[0] : null
+  const matchedCourse = onlyOne
+    ? courseOptions.value.find((c) => c.name === onlyOne.intent_course)
+    : undefined
+  Object.assign(enrollForm, emptyEnrollForm, {
+    pay_time: dayjs(),
+    pay_method: payMethodOptions.value[0]?.item_key,
+    channel: onlyOne?.source,
+    sign_sales_id: auth.user?.role === 'sales' ? auth.user.id : undefined,
+    course_id: matchedCourse?.id,
+  })
+  enrollModalOpen.value = true
+  enrollFormRef.value?.clearValidate()
+}
+
+async function onEnrollSubmit() {
+  try {
+    await enrollFormRef.value?.validate()
+  } catch {
+    return
+  }
+  enrollSubmitting.value = true
+  try {
+    const result = await enrollLeadsApi(mainSelectedRowKeys.value, {
+      course_id: enrollForm.course_id as number,
+      teacher_id: enrollForm.teacher_id as number,
+      pay_amount: enrollForm.pay_amount,
+      pay_method: enrollForm.pay_method as string,
+      sign_sales_id: enrollForm.sign_sales_id as number,
+      channel: enrollForm.channel as string,
+      pay_time: enrollForm.pay_time ? enrollForm.pay_time.format('YYYY-MM-DD HH:mm:ss') : undefined,
+    })
+    message.success(`已为 ${result.created} 条线索完成报名`)
+    enrollModalOpen.value = false
+    mainSelectedRowKeys.value = []
+    load()
+  } catch {
+    // 拦截器已提示
+  } finally {
+    enrollSubmitting.value = false
   }
 }
 
@@ -489,6 +691,7 @@ onMounted(async () => {
   const dict = await getDictGroupedApi()
   sourceOptions.value = dict.lead_source || []
   statusOptions.value = dict.lead_status || []
+  payMethodOptions.value = dict.pay_method || []
   sourceMap.value = Object.fromEntries(sourceOptions.value.map((s) => [s.item_key, s.item_value]))
   statusMap.value = Object.fromEntries(statusOptions.value.map((s) => [s.item_key, s.item_value]))
   if (isSuper.value) {
@@ -522,5 +725,10 @@ onMounted(async () => {
 .assign-tip {
   color: rgba(0, 0, 0, 0.45);
   font-size: 13px;
+}
+.enroll-tip {
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  margin-bottom: 16px;
 }
 </style>
