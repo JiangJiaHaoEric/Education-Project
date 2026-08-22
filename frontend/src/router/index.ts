@@ -36,6 +36,18 @@ const router = createRouter({
           meta: { title: '学员管理' },
         },
         {
+          path: 'schedules',
+          name: 'schedules',
+          component: () => import('@/views/ScheduleView.vue'),
+          meta: { title: '排课', roles: ['super_admin', 'principal', 'teacher'] },
+        },
+        {
+          path: 'attendance',
+          name: 'attendance',
+          component: () => import('@/views/AttendanceView.vue'),
+          meta: { title: '考勤记录', roles: ['super_admin', 'principal', 'teacher'] },
+        },
+        {
           path: 'evaluations',
           name: 'evaluations',
           component: () => import('@/views/EvaluationView.vue'),

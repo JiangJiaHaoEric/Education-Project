@@ -65,6 +65,9 @@
               {{ statusMap[record.status] || record.status }}
             </a-tag>
           </template>
+          <template v-else-if="column.key === 'created_at'">
+            {{ record.created_at ? dayjs(record.created_at).format('YYYY-MM-DD HH:mm:ss') : '-' }}
+          </template>
           <template v-else-if="column.key === 'action'">
             <a-space>
               <a @click="openEdit(record)">编辑</a>
@@ -119,6 +122,9 @@
             <a-tag :color="statusColors[record.status] || 'default'">
               {{ statusMap[record.status] || record.status }}
             </a-tag>
+          </template>
+          <template v-else-if="column.key === 'created_at'">
+            {{ record.created_at ? dayjs(record.created_at).format('YYYY-MM-DD HH:mm:ss') : '-' }}
           </template>
         </template>
       </a-table>
@@ -191,7 +197,7 @@
         <a-form-item label="分配人">
           <a-select v-model:value="assignOwnerId" placeholder="请选择销售">
             <a-select-option v-for="s in salesOptions" :key="s.id" :value="s.id">
-              {{ s.name }}（{{ s.phone }}）
+              {{ s.name }}
             </a-select-option>
           </a-select>
         </a-form-item>
@@ -244,7 +250,7 @@
             <a-form-item label="签约销售" name="sign_sales_id">
               <a-select v-model:value="enrollForm.sign_sales_id" placeholder="请选择销售">
                 <a-select-option v-for="s in enrollSalesOptions" :key="s.id" :value="s.id">
-                  {{ s.name }}（{{ s.phone }}）
+                  {{ s.name }}
                 </a-select-option>
               </a-select>
             </a-form-item>
@@ -387,6 +393,7 @@ async function load() {
       institution_id: institutionFilter.value,
     })
     list.value = data.list
+    console.log("线索列表:",list.value)
     total.value = data.total
     const ids = new Set(data.list.map((item) => item.id))
     mainSelectedRowKeys.value = mainSelectedRowKeys.value.filter((key) => ids.has(key))
@@ -568,6 +575,7 @@ async function openAssign() {
   }
   try {
     salesOptions.value = await getSalesApi(institutionFilter.value)
+    console.log("分配人列表:",salesOptions.value)
   } catch {
     return
   }

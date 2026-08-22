@@ -58,11 +58,12 @@ router.get('/', requireRole('super_admin', 'principal', 'sales', 'teacher'), asy
     const teacherId = Number(req.query.teacherId);
     const courseId = Number(req.query.courseId);
     const status = String(req.query.status || '').trim();
+    const allStudents = String(req.query.all_students || '') === '1';
     const institutionId = resolveInstitution(req, req.query);
 
     const where = ['s.deleted_at IS NULL'];
     const params = [];
-    if (req.user.role === 'teacher') {
+    if (req.user.role === 'teacher' && !allStudents) {
       where.push('s.teacher_id = ?');
       params.push(req.user.id);
     } else if (institutionId) {

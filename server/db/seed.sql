@@ -31,3 +31,13 @@ INSERT INTO courses (institution_id, name, code, teacher, credit, hours, descrip
 (1, '操作系统', 'CS301', '赵老师', 3.5, 56, '计算机系统核心课程', 1),
 (1, '线性代数', 'MATH201', '孙老师', 3.0, 48, '线性代数基础课程', 0)
 ON DUPLICATE KEY UPDATE name = VALUES(name), teacher = VALUES(teacher), status = VALUES(status);
+
+-- 示例教室（机构 1，6 间，每间 8 人）
+INSERT INTO classrooms (institution_id, name, capacity, status) VALUES
+(1, '教室1', 8, 1),
+(1, '教室2', 8, 1),
+(1, '教室3', 8, 1),
+(1, '教室4', 8, 1),
+(1, '教室5', 8, 1),
+(1, '教室6', 8, 1)
+ON DUPLICATE KEY UPDATE capacity = VALUES(capacity), status = VALUES(status);

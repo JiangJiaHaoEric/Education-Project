@@ -54,6 +54,7 @@ import { message } from 'ant-design-vue'
 import {
   AppstoreOutlined,
   BookOutlined,
+  CalendarOutlined,
   CarryOutOutlined,
   DownOutlined,
   MenuFoldOutlined,
@@ -74,9 +75,10 @@ interface MenuItem {
 }
 
 const menus: MenuItem[] = [
-  { key: 'courses', label: '课程管理', path: '/courses', icon: BookOutlined, roles: ['super_admin', 'principal', 'sales', 'teacher'] },
   { key: 'leads', label: '线索管理', path: '/leads', icon: CarryOutOutlined, roles: ['super_admin', 'principal', 'sales'] },
+  { key: 'courses', label: '课程管理', path: '/courses', icon: BookOutlined, roles: ['super_admin', 'principal', 'sales', 'teacher'] },
   { key: 'students', label: '学员管理', path: '/students', icon: TeamOutlined, roles: ['super_admin', 'principal', 'sales', 'teacher'] },
+  { key: 'attendance', label: '考勤记录', path: '/attendance', icon: CalendarOutlined, roles: ['super_admin', 'principal', 'teacher'] },
   { key: 'evaluations', label: '课后评价', path: '/evaluations', icon: ReadOutlined, roles: ['super_admin', 'principal', 'sales', 'teacher'] },
   { key: 'users', label: '账号管理', path: '/users', icon: UserOutlined, roles: ['super_admin', 'principal'] },
   { key: 'dict', label: '数据字典', path: '/dict', icon: SettingOutlined, roles: ['super_admin', 'principal'] },

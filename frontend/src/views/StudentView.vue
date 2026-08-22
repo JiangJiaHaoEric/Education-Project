@@ -31,10 +31,16 @@
           <a-select-option v-for="i in institutions" :key="i.id" :value="i.id">{{ i.name }}</a-select-option>
         </a-select>
       </a-space>
-      <a-button v-if="canManage" type="primary" @click="openCreate">
-        <template #icon><PlusOutlined /></template>
-        新增学员
-      </a-button>
+      <a-space>
+        <a-button v-if="canSchedule" @click="router.push('/schedules')">
+          <template #icon><CalendarOutlined /></template>
+          排课
+        </a-button>
+        <a-button v-if="canManage" type="primary" @click="openCreate">
+          <template #icon><PlusOutlined /></template>
+          新增学员
+        </a-button>
+      </a-space>
     </div>
 
     <a-table
@@ -217,11 +223,12 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
 import type { Rule } from 'ant-design-vue/es/form'
 import dayjs, { type Dayjs } from 'dayjs'
-import { PlusOutlined } from '@ant-design/icons-vue'
+import { CalendarOutlined, PlusOutlined } from '@ant-design/icons-vue'
 import {
   addStudentCourseApi,
   createStudentApi,
@@ -282,8 +289,14 @@ const enrollColumns = [
 ]
 
 const auth = useAuthStore()
+const router = useRouter()
 const isSuper = computed(() => auth.user?.role === 'super_admin')
 const canManage = computed(() => auth.user && auth.user.role !== 'teacher')
+const canSchedule = computed(
+  () =>
+    auth.user &&
+    (auth.user.role === 'super_admin' || auth.user.role === 'principal' || auth.user.role === 'teacher'),
+)
 
 const loading = ref(false)
 const list = ref<Student[]>([])

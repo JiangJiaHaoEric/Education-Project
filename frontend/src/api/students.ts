@@ -9,6 +9,7 @@ export interface StudentQuery {
   course_id?: number
   status?: string
   institution_id?: number
+  all_students?: number
 }
 
 export function getStudentsApi(params: StudentQuery) {

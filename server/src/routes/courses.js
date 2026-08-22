@@ -96,11 +96,23 @@ router.post('/', requireRole('super_admin', 'principal'), async (req, res, next)
     if (!course.name) return fail(res, 400, '课程名称不能为空');
     if (!course.code) return fail(res, 400, '课程代码不能为空');
 
-    const [dup] = await pool.execute(
-      'SELECT id FROM courses WHERE institution_id = ? AND code = ?',
+    const [existing] = await pool.execute(
+      'SELECT id, deleted_at FROM courses WHERE institution_id = ? AND code = ?',
       [institutionId, course.code],
     );
-    if (dup.length > 0) return fail(res, 400, '该机构下课程代码已存在');
+    if (existing.length > 0) {
+      if (existing[0].deleted_at === null) {
+        return fail(res, 400, '该机构下课程代码已存在');
+      }
+      // 同 code 的旧记录已被软删除：复活并更新为新填内容，避免唯一索引冲突
+      await pool.execute(
+        `UPDATE courses
+         SET deleted_at = NULL, name = ?, teacher = ?, credit = ?, hours = ?, description = ?, status = ?
+         WHERE id = ?`,
+        [course.name, course.teacher, course.credit, course.hours, course.description, course.status, existing[0].id],
+      );
+      return ok(res, { id: existing[0].id }, '新增成功');
+    }
 
     const [result] = await pool.execute(
       `INSERT INTO courses (institution_id, name, code, teacher, credit, hours, description, status)

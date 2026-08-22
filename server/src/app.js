@@ -8,6 +8,9 @@ import dictRouter from './routes/dict.js';
 import leadsRouter from './routes/leads.js';
 import studentsRouter from './routes/students.js';
 import evaluationsRouter from './routes/evaluations.js';
+import classroomsRouter from './routes/classrooms.js';
+import schedulesRouter from './routes/schedules.js';
+import lessonsRouter from './routes/lessons.js';
 import { notFound, errorHandler } from './middleware/error.js';
 
 export function createApp() {
@@ -23,6 +26,9 @@ export function createApp() {
   app.use('/api/leads', leadsRouter);
   app.use('/api/students', studentsRouter);
   app.use('/api/evaluations', evaluationsRouter);
+  app.use('/api/classrooms', classroomsRouter);
+  app.use('/api/schedules', schedulesRouter);
+  app.use('/api/lessons', lessonsRouter);
 
   app.use(notFound);
   app.use(errorHandler);

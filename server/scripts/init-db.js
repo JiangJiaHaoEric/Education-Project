@@ -28,6 +28,9 @@ async function main() {
   if (process.argv.includes('--reset')) {
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
     for (const table of [
+      'schedule_students',
+      'schedules',
+      'classrooms',
       'evaluations',
       'student_courses',
       'students',
