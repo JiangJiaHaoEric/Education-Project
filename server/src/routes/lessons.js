@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { ok, fail } from '../utils/response.js';
-import { authRequired, requireRole } from '../middleware/auth.js';
+import { authRequired } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/permission.js';
 
 const router = Router();
 router.use(authRequired);
@@ -45,7 +46,7 @@ async function loadLessonForScope(req, id) {
   return lesson;
 }
 
-router.get('/', async (req, res, next) => {
+router.get('/', requirePermission('lessons', 'view'), async (req, res, next) => {
   try {
     const institutionId = resolveInstitution(req, req.query);
     if (!institutionId) return fail(res, 400, '缺少机构参数');
@@ -103,7 +104,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.post('/', requireRole('super_admin', 'principal', 'teacher'), async (req, res, next) => {
+router.post('/', requirePermission('lessons', 'create'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const body = req.body || {};
@@ -206,7 +207,7 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
-router.put('/:id', requireRole('super_admin', 'principal', 'teacher'), async (req, res, next) => {
+router.put('/:id', requirePermission('lessons', 'edit'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const id = Number(req.params.id);
@@ -276,7 +277,7 @@ router.put('/:id', requireRole('super_admin', 'principal', 'teacher'), async (re
   }
 });
 
-router.put('/:id/attendance', requireRole('super_admin', 'principal', 'teacher'), async (req, res, next) => {
+router.put('/:id/attendance', requirePermission('lessons', 'edit'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return fail(res, 400, '无效的上课记录 ID');
@@ -316,7 +317,7 @@ router.put('/:id/attendance', requireRole('super_admin', 'principal', 'teacher')
   }
 });
 
-router.delete('/:id', requireRole('super_admin', 'principal', 'teacher'), async (req, res, next) => {
+router.delete('/:id', requirePermission('lessons', 'delete'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const id = Number(req.params.id);

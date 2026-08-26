@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { ok, fail } from '../utils/response.js';
-import { authRequired, requireRole } from '../middleware/auth.js';
+import { authRequired } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/permission.js';
 
 const router = Router();
 router.use(authRequired);
@@ -37,7 +38,7 @@ async function canManageLead(req, id) {
   return { lead, allowed: true };
 }
 
-router.get('/', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+router.get('/', requirePermission('leads', 'view'), async (req, res, next) => {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize, 10) || 10));
@@ -97,7 +98,7 @@ router.get('/', requireRole('super_admin', 'principal', 'sales'), async (req, re
   }
 });
 
-router.post('/', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+router.post('/', requirePermission('leads', 'create'), async (req, res, next) => {
   try {
     const body = req.body || {};
     const institutionId = resolveInstitution(req, body);
@@ -139,7 +140,7 @@ router.post('/', requireRole('super_admin', 'principal', 'sales'), async (req, r
   }
 });
 
-router.post('/assign', requireRole('super_admin', 'principal'), async (req, res, next) => {
+router.post('/assign', requirePermission('leads', 'edit'), async (req, res, next) => {
   try {
     const rawIds = Array.isArray(req.body && req.body.ids) ? req.body.ids : [];
     const ids = [...new Set(rawIds.map((id) => Number(id)).filter((id) => Number.isInteger(id)))];
@@ -183,7 +184,7 @@ router.post('/assign', requireRole('super_admin', 'principal'), async (req, res,
   }
 });
 
-router.post('/enroll', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+router.post('/enroll', requirePermission('leads', 'edit'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const body = req.body || {};
@@ -288,7 +289,7 @@ router.post('/enroll', requireRole('super_admin', 'principal', 'sales'), async (
   }
 });
 
-router.put('/:id', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+router.put('/:id', requirePermission('leads', 'edit'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return fail(res, 400, '无效的线索 ID');
@@ -332,7 +333,7 @@ router.put('/:id', requireRole('super_admin', 'principal', 'sales'), async (req,
   }
 });
 
-router.delete('/:id', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+router.delete('/:id', requirePermission('leads', 'delete'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return fail(res, 400, '无效的线索 ID');

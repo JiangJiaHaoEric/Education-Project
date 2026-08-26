@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { ok, fail } from '../utils/response.js';
-import { authRequired, requireRole } from '../middleware/auth.js';
+import { authRequired } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/permission.js';
 
 const router = Router();
 router.use(authRequired);
@@ -50,7 +51,7 @@ async function attachEnrollments(rows) {
   return rows.map((r) => ({ ...r, enrollments: map.get(r.id) || [] }));
 }
 
-router.get('/', requireRole('super_admin', 'principal', 'sales', 'teacher'), async (req, res, next) => {
+router.get('/', requirePermission('students', 'view'), async (req, res, next) => {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize, 10) || 10));
@@ -113,7 +114,7 @@ router.get('/', requireRole('super_admin', 'principal', 'sales', 'teacher'), asy
   }
 });
 
-router.post('/', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+router.post('/', requirePermission('students', 'create'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const body = req.body || {};
@@ -159,7 +160,7 @@ router.post('/', requireRole('super_admin', 'principal', 'sales'), async (req, r
   }
 });
 
-router.post('/:id/courses', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+router.post('/:id/courses', requirePermission('students', 'edit'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return fail(res, 400, '无效的学员 ID');
@@ -194,7 +195,7 @@ router.post('/:id/courses', requireRole('super_admin', 'principal', 'sales'), as
   }
 });
 
-router.put('/:id', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+router.put('/:id', requirePermission('students', 'edit'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return fail(res, 400, '无效的学员 ID');
@@ -231,7 +232,7 @@ router.put('/:id', requireRole('super_admin', 'principal', 'sales'), async (req,
   }
 });
 
-router.put('/:id/courses/:enrollId', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+router.put('/:id/courses/:enrollId', requirePermission('students', 'edit'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const enrollId = Number(req.params.enrollId);
@@ -272,7 +273,7 @@ router.put('/:id/courses/:enrollId', requireRole('super_admin', 'principal', 'sa
   }
 });
 
-router.delete('/:id', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+router.delete('/:id', requirePermission('students', 'delete'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return fail(res, 400, '无效的学员 ID');
@@ -287,7 +288,7 @@ router.delete('/:id', requireRole('super_admin', 'principal', 'sales'), async (r
   }
 });
 
-router.delete('/:id/courses/:enrollId', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+router.delete('/:id/courses/:enrollId', requirePermission('students', 'edit'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const enrollId = Number(req.params.enrollId);

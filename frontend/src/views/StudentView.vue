@@ -68,7 +68,7 @@
                 {{ payMethodMap[e.pay_method] || e.pay_method }}
               </template>
               <template v-else-if="column.key === 'action'">
-                <a-space v-if="canManage">
+                <a-space v-if="canEditRecord(record)">
                   <a @click="openEditEnroll(record, e)">编辑</a>
                   <a-popconfirm title="确定删除该报名记录？" @confirm="onDeleteEnroll(record, e)">
                     <a class="danger">删除</a>
@@ -77,7 +77,7 @@
               </template>
             </template>
           </a-table>
-          <a-button v-if="canManage" type="dashed" size="small" class="add-enroll" @click="openAddCourse(record)">
+          <a-button v-if="canEditRecord(record)" type="dashed" size="small" class="add-enroll" @click="openAddCourse(record)">
             + 添加报名
           </a-button>
         </div>
@@ -90,9 +90,13 @@
           {{ record.enrollments.length }} 门
         </template>
         <template v-else-if="column.key === 'action'">
-          <a-space v-if="canManage">
-            <a @click="openEdit(record)">编辑</a>
-            <a-popconfirm title="删除后学员及其报名记录将不可见，确定删除？" @confirm="onDelete(record)">
+          <a-space v-if="canEditRecord(record) || canDeleteRecord(record)">
+            <a v-if="canEditRecord(record)" @click="openEdit(record)">编辑</a>
+            <a-popconfirm
+              v-if="canDeleteRecord(record)"
+              title="删除后学员及其报名记录将不可见，确定删除？"
+              @confirm="onDelete(record)"
+            >
               <a class="danger">删除</a>
             </a-popconfirm>
           </a-space>
@@ -291,7 +295,13 @@ const enrollColumns = [
 const auth = useAuthStore()
 const router = useRouter()
 const isSuper = computed(() => auth.user?.role === 'super_admin')
-const canManage = computed(() => auth.user && auth.user.role !== 'teacher')
+const canManage = computed(() => auth.can('students', 'create'))
+const canEditStudent = computed(() => auth.can('students', 'edit'))
+const canDeleteStudent = computed(() => auth.can('students', 'delete'))
+const canEditRecord = (record: Student) =>
+  auth.user?.role !== 'sales' ? canEditStudent.value : record.created_by === auth.user?.id
+const canDeleteRecord = (record: Student) =>
+  auth.user?.role !== 'sales' ? canDeleteStudent.value : record.created_by === auth.user?.id
 const canSchedule = computed(
   () =>
     auth.user &&

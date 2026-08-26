@@ -60,6 +60,7 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   ReadOutlined,
+  SafetyCertificateOutlined,
   SettingOutlined,
   TeamOutlined,
   UserOutlined,
@@ -72,17 +73,19 @@ interface MenuItem {
   path: string
   icon: unknown
   roles: string[]
+  permission: string
 }
 
 const menus: MenuItem[] = [
-  { key: 'leads', label: '线索管理', path: '/leads', icon: CarryOutOutlined, roles: ['super_admin', 'principal', 'sales'] },
-  { key: 'courses', label: '课程管理', path: '/courses', icon: BookOutlined, roles: ['super_admin', 'principal', 'sales', 'teacher'] },
-  { key: 'students', label: '学员管理', path: '/students', icon: TeamOutlined, roles: ['super_admin', 'principal', 'sales', 'teacher'] },
-  { key: 'attendance', label: '考勤记录', path: '/attendance', icon: CalendarOutlined, roles: ['super_admin', 'principal', 'teacher'] },
-  { key: 'evaluations', label: '课后评价', path: '/evaluations', icon: ReadOutlined, roles: ['super_admin', 'principal', 'sales', 'teacher'] },
-  { key: 'users', label: '账号管理', path: '/users', icon: UserOutlined, roles: ['super_admin', 'principal'] },
-  { key: 'dict', label: '数据字典', path: '/dict', icon: SettingOutlined, roles: ['super_admin', 'principal'] },
-  { key: 'institutions', label: '机构管理', path: '/institutions', icon: AppstoreOutlined, roles: ['super_admin'] },
+  { key: 'leads', label: '线索管理', path: '/leads', icon: CarryOutOutlined, roles: ['super_admin', 'principal', 'sales'], permission: 'leads' },
+  { key: 'courses', label: '课程管理', path: '/courses', icon: BookOutlined, roles: ['super_admin', 'principal', 'sales', 'teacher'], permission: 'courses' },
+  { key: 'students', label: '学员管理', path: '/students', icon: TeamOutlined, roles: ['super_admin', 'principal', 'sales', 'teacher'], permission: 'students' },
+  { key: 'attendance', label: '考勤记录', path: '/attendance', icon: CalendarOutlined, roles: ['super_admin', 'principal', 'teacher'], permission: 'lessons' },
+  { key: 'evaluations', label: '课后评价', path: '/evaluations', icon: ReadOutlined, roles: ['super_admin', 'principal', 'sales', 'teacher'], permission: 'evaluations' },
+  { key: 'users', label: '账号管理', path: '/users', icon: UserOutlined, roles: ['super_admin', 'principal'], permission: 'users' },
+  { key: 'dict', label: '数据字典', path: '/dict', icon: SettingOutlined, roles: ['super_admin', 'principal', 'sales', 'teacher'], permission: 'dict' },
+  { key: 'institutions', label: '机构管理', path: '/institutions', icon: AppstoreOutlined, roles: ['super_admin'], permission: 'institutions' },
+  { key: 'permissions', label: '权限配置', path: '/permissions', icon: SafetyCertificateOutlined, roles: ['super_admin'], permission: 'permissions' },
 ]
 
 const route = useRoute()
@@ -91,7 +94,9 @@ const auth = useAuthStore()
 const collapsed = ref(false)
 
 const visibleMenus = computed(() =>
-  menus.filter((m) => auth.user && m.roles.includes(auth.user.role)),
+  menus.filter(
+    (m) => auth.user && m.roles.includes(auth.user.role) && auth.can(m.permission, 'view'),
+  ),
 )
 const activeKey = computed(() => {
   const hit = menus.find((m) => route.path.startsWith(m.path))

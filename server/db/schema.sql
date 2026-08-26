@@ -221,3 +221,16 @@ CREATE TABLE IF NOT EXISTS lesson_attendance (
   KEY idx_lesson (lesson_id),
   KEY idx_student (student_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
+-- 角色权限配置（按角色 × 模块 × 操作控制访问）
+CREATE TABLE IF NOT EXISTS role_permissions (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  role VARCHAR(50) NOT NULL COMMENT 'principal / sales / teacher（super_admin 恒为全权限，不落库）',
+  module VARCHAR(50) NOT NULL COMMENT '模块编码，见后端 constants/permissions.js',
+  action VARCHAR(20) NOT NULL COMMENT 'view / create / edit / delete',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_role_module_action (role, module, action),
+  KEY idx_role (role)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;

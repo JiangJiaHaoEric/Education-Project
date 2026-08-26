@@ -36,6 +36,7 @@ async function main() {
       'students',
       'leads',
       'courses',
+      'role_permissions',
       'sys_dict',
       'users',
       'institutions',

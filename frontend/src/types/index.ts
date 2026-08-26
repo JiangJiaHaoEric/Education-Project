@@ -1,5 +1,30 @@
 export type Role = 'super_admin' | 'principal' | 'sales' | 'teacher'
 
+export type PermissionAction = 'view' | 'create' | 'edit' | 'delete'
+
+export interface PermissionModuleMeta {
+  module: string
+  label: string
+}
+
+export interface PermissionActionMeta {
+  action: PermissionAction
+  label: string
+}
+
+export interface PermissionMeta {
+  modules: PermissionModuleMeta[]
+  actions: PermissionActionMeta[]
+  roles: Role[]
+}
+
+export type PermissionMatrix = Record<Role, Record<string, PermissionAction[]>>
+
+export interface PermissionSaveItem {
+  role: Role
+  modules: Record<string, PermissionAction[]>
+}
+
 export interface UserInfo {
   id: number
   username: string

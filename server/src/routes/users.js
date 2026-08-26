@@ -2,7 +2,8 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { pool } from '../db.js';
 import { ok, fail } from '../utils/response.js';
-import { authRequired, requireRole } from '../middleware/auth.js';
+import { authRequired } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/permission.js';
 
 const router = Router();
 router.use(authRequired);
@@ -10,7 +11,7 @@ router.use(authRequired);
 const ALLOWED_ROLES = ['super_admin', 'principal', 'sales', 'teacher'];
 const INSTITUTION_ROLES = ['principal', 'sales', 'teacher'];
 
-router.get('/', requireRole('super_admin', 'principal'), async (req, res, next) => {
+router.get('/', requirePermission('users', 'view'), async (req, res, next) => {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize, 10) || 10));
@@ -58,7 +59,8 @@ router.get('/', requireRole('super_admin', 'principal'), async (req, res, next) 
   }
 });
 
-router.get('/teachers', requireRole('super_admin', 'principal', 'sales', 'teacher'), async (req, res, next) => {
+// 供学员建档/报名/排课等表单选人使用，不做模块权限限制（仅返回本机构启用老师）
+router.get('/teachers', async (req, res, next) => {
   try {
     const institutionId =
       req.user.role === 'super_admin' ? Number(req.query.institution_id) : req.user.institution_id;
@@ -73,7 +75,7 @@ router.get('/teachers', requireRole('super_admin', 'principal', 'sales', 'teache
   }
 });
 
-router.get('/sales', requireRole('super_admin', 'principal', 'sales'), async (req, res, next) => {
+router.get('/sales', async (req, res, next) => {
   try {
     const institutionId =
       req.user.role === 'super_admin' ? Number(req.query.institution_id) : req.user.institution_id;
@@ -96,7 +98,7 @@ function resolveInstitution(req, body) {
   return req.user.institution_id;
 }
 
-router.post('/', requireRole('super_admin', 'principal'), async (req, res, next) => {
+router.post('/', requirePermission('users', 'create'), async (req, res, next) => {
   try {
     const body = req.body || {};
     const username = String(body.username || '').trim();
@@ -129,7 +131,7 @@ router.post('/', requireRole('super_admin', 'principal'), async (req, res, next)
   }
 });
 
-router.put('/:id', requireRole('super_admin', 'principal'), async (req, res, next) => {
+router.put('/:id', requirePermission('users', 'edit'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return fail(res, 400, '无效的用户 ID');
@@ -181,7 +183,7 @@ router.put('/:id', requireRole('super_admin', 'principal'), async (req, res, nex
   }
 });
 
-router.delete('/:id', requireRole('super_admin', 'principal'), async (req, res, next) => {
+router.delete('/:id', requirePermission('users', 'delete'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return fail(res, 400, '无效的用户 ID');

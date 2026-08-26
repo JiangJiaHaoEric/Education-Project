@@ -11,6 +11,7 @@ import evaluationsRouter from './routes/evaluations.js';
 import classroomsRouter from './routes/classrooms.js';
 import schedulesRouter from './routes/schedules.js';
 import lessonsRouter from './routes/lessons.js';
+import permissionsRouter from './routes/permissions.js';
 import { notFound, errorHandler } from './middleware/error.js';
 
 export function createApp() {
@@ -29,6 +30,7 @@ export function createApp() {
   app.use('/api/classrooms', classroomsRouter);
   app.use('/api/schedules', schedulesRouter);
   app.use('/api/lessons', lessonsRouter);
+  app.use('/api/permissions', permissionsRouter);
 
   app.use(notFound);
   app.use(errorHandler);

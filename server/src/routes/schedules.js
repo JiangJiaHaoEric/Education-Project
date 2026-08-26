@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { ok, fail } from '../utils/response.js';
-import { authRequired, requireRole } from '../middleware/auth.js';
+import { authRequired } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/permission.js';
 
 const router = Router();
 router.use(authRequired);
@@ -31,7 +32,7 @@ async function loadScheduleForScope(req, id) {
   return schedule;
 }
 
-router.get('/', async (req, res, next) => {
+router.get('/', requirePermission('schedules', 'view'), async (req, res, next) => {
   try {
     const institutionId = resolveInstitution(req, req.query);
     if (!institutionId) return fail(res, 400, '缺少机构参数');
@@ -74,7 +75,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.post('/', requireRole('super_admin', 'principal', 'teacher'), async (req, res, next) => {
+router.post('/', requirePermission('schedules', 'create'), async (req, res, next) => {
   try {
     const body = req.body || {};
     const institutionId = resolveInstitution(req, body);
@@ -147,7 +148,7 @@ router.post('/', requireRole('super_admin', 'principal', 'teacher'), async (req,
   }
 });
 
-router.get('/:id', async (req, res, next) => {
+router.get('/:id', requirePermission('schedules', 'view'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return fail(res, 400, '无效的班次 ID');
@@ -180,7 +181,7 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
-router.post('/:id/students', requireRole('super_admin', 'principal', 'teacher'), async (req, res, next) => {
+router.post('/:id/students', requirePermission('schedules', 'edit'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const studentId = Number(req.body && req.body.student_id);
@@ -227,7 +228,7 @@ router.post('/:id/students', requireRole('super_admin', 'principal', 'teacher'),
   }
 });
 
-router.delete('/:id/students/:studentId', requireRole('super_admin', 'principal', 'teacher'), async (req, res, next) => {
+router.delete('/:id/students/:studentId', requirePermission('schedules', 'edit'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const studentId = Number(req.params.studentId);
@@ -246,7 +247,7 @@ router.delete('/:id/students/:studentId', requireRole('super_admin', 'principal'
   }
 });
 
-router.delete('/:id', requireRole('super_admin', 'principal', 'teacher'), async (req, res, next) => {
+router.delete('/:id', requirePermission('schedules', 'delete'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const id = Number(req.params.id);

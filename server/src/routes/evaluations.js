@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { ok, fail } from '../utils/response.js';
-import { authRequired, requireRole } from '../middleware/auth.js';
+import { authRequired } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/permission.js';
 
 const router = Router();
 router.use(authRequired);
 
-router.get('/', requireRole('super_admin', 'principal', 'sales', 'teacher'), async (req, res, next) => {
+router.get('/', requirePermission('evaluations', 'view'), async (req, res, next) => {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize, 10) || 10));
@@ -59,7 +60,8 @@ router.get('/', requireRole('super_admin', 'principal', 'sales', 'teacher'), asy
   }
 });
 
-router.get('/students', requireRole('teacher'), async (req, res, next) => {
+// 打评价前选择自己名下学员；仅对具备“新增评价”权限的角色开放
+router.get('/students', requirePermission('evaluations', 'create'), async (req, res, next) => {
   try {
     const [rows] = await pool.query(
       `SELECT s.id, s.name, s.parent_phone
@@ -74,7 +76,7 @@ router.get('/students', requireRole('teacher'), async (req, res, next) => {
   }
 });
 
-router.post('/', requireRole('teacher'), async (req, res, next) => {
+router.post('/', requirePermission('evaluations', 'create'), async (req, res, next) => {
   try {
     const body = req.body || {};
     const studentId = Number(body.student_id);

@@ -1,6 +1,6 @@
 <template>
   <a-card>
-    <a-row v-if="isTeacher" :gutter="16" class="eval-row">
+    <a-row v-if="canCreate" :gutter="16" class="eval-row">
       <a-col :span="24">
         <a-alert type="info" show-icon message="评价规则：只能给自己教的学生打评价，同一学员同一天最多一条。" />
       </a-col>
@@ -78,7 +78,7 @@ const columns = [
 ]
 
 const auth = useAuthStore()
-const isTeacher = computed(() => auth.user?.role === 'teacher')
+const canCreate = computed(() => auth.can('evaluations', 'create'))
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -146,7 +146,7 @@ async function onSubmit() {
 }
 
 onMounted(async () => {
-  if (isTeacher.value) {
+  if (canCreate.value) {
     myStudents.value = await getMyStudentsApi()
     evalForm.student_id = myStudents.value[0]?.id
   }

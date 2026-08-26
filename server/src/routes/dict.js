@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { ok, fail } from '../utils/response.js';
-import { authRequired, requireRole } from '../middleware/auth.js';
+import { authRequired } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/permission.js';
 
 const router = Router();
 router.use(authRequired);
 
-router.get('/', async (req, res, next) => {
+router.get('/', requirePermission('dict', 'view'), async (req, res, next) => {
   try {
     const typeCode = String(req.query.typeCode || '').trim();
     const where = ['enabled = 1'];
@@ -42,7 +43,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.get('/all', requireRole('super_admin'), async (req, res, next) => {
+router.get('/all', requirePermission('dict', 'view'), async (req, res, next) => {
   try {
     const [rows] = await pool.query(
       'SELECT id, type_code, item_key, item_value, sort, enabled FROM sys_dict ORDER BY type_code ASC, sort ASC, id ASC',
@@ -53,7 +54,7 @@ router.get('/all', requireRole('super_admin'), async (req, res, next) => {
   }
 });
 
-router.post('/', requireRole('super_admin'), async (req, res, next) => {
+router.post('/', requirePermission('dict', 'create'), async (req, res, next) => {
   try {
     const body = req.body || {};
     const typeCode = String(body.type_code || '').trim();
@@ -81,7 +82,7 @@ router.post('/', requireRole('super_admin'), async (req, res, next) => {
   }
 });
 
-router.put('/:id', requireRole('super_admin'), async (req, res, next) => {
+router.put('/:id', requirePermission('dict', 'edit'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return fail(res, 400, '无效的字典项 ID');
@@ -109,7 +110,7 @@ router.put('/:id', requireRole('super_admin'), async (req, res, next) => {
   }
 });
 
-router.delete('/:id', requireRole('super_admin'), async (req, res, next) => {
+router.delete('/:id', requirePermission('dict', 'delete'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return fail(res, 400, '无效的字典项 ID');

@@ -23,7 +23,7 @@
           <a-select-option v-for="i in institutions" :key="i.id" :value="i.id">{{ i.name }}</a-select-option>
         </a-select>
       </a-space>
-      <a-button type="primary" @click="openCreate">
+      <a-button v-if="auth.can('users', 'create')" type="primary" @click="openCreate">
         <template #icon><PlusOutlined /></template>
         新增账号
       </a-button>
@@ -48,8 +48,12 @@
         </template>
         <template v-else-if="column.key === 'action'">
           <a-space>
-            <a @click="openEdit(record)">编辑</a>
-            <a-popconfirm title="停用后该账号将无法登录，确定停用？" @confirm="onDelete(record)">
+            <a v-if="auth.can('users', 'edit')" @click="openEdit(record)">编辑</a>
+            <a-popconfirm
+              v-if="auth.can('users', 'delete')"
+              title="停用后该账号将无法登录，确定停用？"
+              @confirm="onDelete(record)"
+            >
               <a class="danger">停用</a>
             </a-popconfirm>
           </a-space>

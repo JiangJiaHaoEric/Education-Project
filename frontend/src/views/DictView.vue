@@ -10,7 +10,7 @@
       >
         <a-select-option v-for="t in types" :key="t" :value="t">{{ typeLabels[t] || t }}</a-select-option>
       </a-select>
-      <a-button v-if="isSuper" type="primary" @click="openCreate">
+      <a-button v-if="auth.can('dict', 'create')" type="primary" @click="openCreate">
         <template #icon><PlusOutlined /></template>
         新增字典项
       </a-button>
@@ -23,10 +23,19 @@
             {{ record.enabled === 1 ? '启用' : '停用' }}
           </a-tag>
         </template>
-        <template v-else-if="column.key === 'action' && isSuper">
+        <template
+          v-else-if="
+            column.key === 'action' &&
+            (auth.can('dict', 'edit') || auth.can('dict', 'delete'))
+          "
+        >
           <a-space>
-            <a @click="openEdit(record)">编辑</a>
-            <a-popconfirm title="确定删除该字典项？" @confirm="onDelete(record)">
+            <a v-if="auth.can('dict', 'edit')" @click="openEdit(record)">编辑</a>
+            <a-popconfirm
+              v-if="auth.can('dict', 'delete')"
+              title="确定删除该字典项？"
+              @confirm="onDelete(record)"
+            >
               <a class="danger">删除</a>
             </a-popconfirm>
           </a-space>
@@ -68,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import type { FormInstance } from 'ant-design-vue'
 import type { Rule } from 'ant-design-vue/es/form'
@@ -77,11 +86,10 @@ import {
   createDictApi,
   deleteDictApi,
   getDictAllApi,
-  getDictGroupedApi,
   updateDictApi,
 } from '@/api/dict'
 import { useAuthStore } from '@/stores/auth'
-import type { DictGroup, DictItem } from '@/types'
+import type { DictItem } from '@/types'
 
 const typeLabels: Record<string, string> = {
   lead_source: '线索来源',
@@ -100,7 +108,6 @@ const columns = [
 ]
 
 const auth = useAuthStore()
-const isSuper = computed(() => auth.user?.role === 'super_admin')
 
 const loading = ref(false)
 const list = ref<DictItem[]>([])
@@ -110,22 +117,9 @@ const typeFilter = ref<string | undefined>()
 async function load() {
   loading.value = true
   try {
-    if (isSuper.value) {
-      const rows = await getDictAllApi()
-      list.value = typeFilter.value ? rows.filter((r) => r.type_code === typeFilter.value) : rows
-      types.value = [...new Set(rows.map((r) => r.type_code))]
-    } else {
-      const grouped: DictGroup = await getDictGroupedApi()
-      types.value = Object.keys(grouped)
-      const rows: DictItem[] = []
-      for (const [typeCode, items] of Object.entries(grouped)) {
-        if (typeFilter.value && typeCode !== typeFilter.value) continue
-        for (const item of items) {
-          rows.push({ ...item, type_code: typeCode, enabled: 1 })
-        }
-      }
-      list.value = rows
-    }
+    const rows = await getDictAllApi()
+    list.value = typeFilter.value ? rows.filter((r) => r.type_code === typeFilter.value) : rows
+    types.value = [...new Set(rows.map((r) => r.type_code))]
   } catch {
     // 拦截器已提示
   } finally {

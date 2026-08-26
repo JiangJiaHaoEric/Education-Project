@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { ok, fail } from '../utils/response.js';
-import { authRequired, requireRole } from '../middleware/auth.js';
+import { authRequired } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/permission.js';
 
 const router = Router();
 router.use(authRequired);
@@ -14,7 +15,7 @@ function resolveInstitution(req, query) {
   return req.user.institution_id;
 }
 
-router.get('/', async (req, res, next) => {
+router.get('/', requirePermission('courses', 'view'), async (req, res, next) => {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize, 10) || 10));
@@ -62,7 +63,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.get('/all', async (req, res, next) => {
+router.get('/all', requirePermission('courses', 'view'), async (req, res, next) => {
   try {
     const institutionId = resolveInstitution(req, req.query);
     if (!institutionId) return fail(res, 400, '缺少机构参数');
@@ -78,7 +79,7 @@ router.get('/all', async (req, res, next) => {
   }
 });
 
-router.post('/', requireRole('super_admin', 'principal'), async (req, res, next) => {
+router.post('/', requirePermission('courses', 'create'), async (req, res, next) => {
   try {
     const body = req.body || {};
     const institutionId = resolveInstitution(req, body);
@@ -137,7 +138,7 @@ async function loadCourseForScope(req, id) {
   return course;
 }
 
-router.put('/:id', requireRole('super_admin', 'principal'), async (req, res, next) => {
+router.put('/:id', requirePermission('courses', 'edit'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return fail(res, 400, '无效的课程 ID');
@@ -177,7 +178,7 @@ router.put('/:id', requireRole('super_admin', 'principal'), async (req, res, nex
   }
 });
 
-router.delete('/:id', requireRole('super_admin', 'principal'), async (req, res, next) => {
+router.delete('/:id', requirePermission('courses', 'delete'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return fail(res, 400, '无效的课程 ID');

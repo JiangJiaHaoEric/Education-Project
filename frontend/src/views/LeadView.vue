@@ -32,7 +32,12 @@
           </a-select>
         </a-space>
         <a-space>
-          <a-button type="primary" :disabled="mainSelectedRowKeys.length === 0" @click="openEnroll">
+          <a-button
+            v-if="auth.can('leads', 'edit')"
+            type="primary"
+            :disabled="mainSelectedRowKeys.length === 0"
+            @click="openEnroll"
+          >
             <template #icon><UserAddOutlined /></template>
             去报名
           </a-button>
@@ -40,7 +45,7 @@
             <template #icon><AppIcon name="lead" :size="14" mono /></template>
             线索分配
           </a-button>
-          <a-button type="primary" @click="openCreate">
+          <a-button v-if="auth.can('leads', 'create')" type="primary" @click="openCreate">
             <template #icon><PlusOutlined /></template>
             新增线索
           </a-button>
@@ -70,8 +75,12 @@
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space>
-              <a @click="openEdit(record)">编辑</a>
-              <a-popconfirm title="确定删除该线索？" @confirm="onDelete(record)">
+              <a v-if="auth.can('leads', 'edit')" @click="openEdit(record)">编辑</a>
+              <a-popconfirm
+                v-if="auth.can('leads', 'delete')"
+                title="确定删除该线索？"
+                @confirm="onDelete(record)"
+              >
                 <a class="danger">删除</a>
               </a-popconfirm>
             </a-space>
@@ -318,7 +327,7 @@ const columns = [
 
 const auth = useAuthStore()
 const isSuper = computed(() => auth.user?.role === 'super_admin')
-const canAssign = computed(() => auth.user?.role === 'principal' || auth.user?.role === 'super_admin')
+const canAssign = computed(() => auth.can('leads', 'edit'))
 const mode = ref<'list' | 'assign'>('list')
 
 const loading = ref(false)

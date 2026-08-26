@@ -52,7 +52,10 @@
                 <span class="sc-block-course">{{ s.course_name }}</span>
               </button>
               <button
-                v-if="schedulesAt(d.value, slot.start).length === 0"
+                v-if="
+                  schedulesAt(d.value, slot.start).length === 0 &&
+                  auth.can('schedules', 'create')
+                "
                 type="button"
                 class="sc-plus"
                 :aria-label="`新建班次 ${d.label} ${slot.label}`"
@@ -91,13 +94,21 @@
           <div v-for="st in current.students" :key="st.id" class="sc-student">
             <span class="sc-avatar" :class="courseClass(current.course_id)">{{ st.name.charAt(0) }}</span>
             <span class="sc-student-name">{{ st.name }}</span>
-            <a-popconfirm title="确定将该学员移出班次？" @confirm="onRemoveStudent(st)">
+            <a-popconfirm
+              v-if="auth.can('schedules', 'edit')"
+              title="确定将该学员移出班次？"
+              @confirm="onRemoveStudent(st)"
+            >
               <a-button type="text" size="small" class="sc-remove" danger>移除</a-button>
             </a-popconfirm>
           </div>
         </div>
         <div class="sc-modal-foot">
-          <a-popconfirm title="确定删除该班次？删除后学员将不再排课" @confirm="onDeleteSchedule">
+          <a-popconfirm
+            v-if="auth.can('schedules', 'delete')"
+            title="确定删除该班次？删除后学员将不再排课"
+            @confirm="onDeleteSchedule"
+          >
             <a-button danger :loading="deleting">删除班次</a-button>
           </a-popconfirm>
           <a-button @click="openLessons">
@@ -105,6 +116,7 @@
             考勤记录
           </a-button>
           <a-button
+            v-if="auth.can('schedules', 'edit')"
             type="primary"
             :disabled="current.students.length >= current.capacity"
             @click="openAddStudent"
@@ -118,18 +130,23 @@
 
     <a-modal v-model:open="lessonsOpen" :title="`考勤记录 · ${current?.course_name ?? ''}`" :footer="null" width="640px">
       <div class="sc-lesson-toolbar">
-        <a-button type="primary" @click="openCreateLesson(1)">
+        <a-button v-if="auth.can('lessons', 'create')" type="primary" @click="openCreateLesson(1)">
           <template #icon><PlusOutlined /></template>
           记考勤
         </a-button>
-        <a-button @click="openCreateLesson(0)">
+        <a-button v-if="auth.can('lessons', 'create')" @click="openCreateLesson(0)">
           <template #icon><PauseCircleOutlined /></template>
           临时停课
         </a-button>
       </div>
       <a-empty v-if="!lessonLoading && lessons.length === 0" description="还没有上课记录" />
       <div v-else class="sc-lesson-list">
-        <div v-for="l in lessons" :key="l.id" class="sc-lesson-item" @click="openLessonEditor(l.id)">
+        <div
+          v-for="l in lessons"
+          :key="l.id"
+          class="sc-lesson-item"
+          @click="auth.can('lessons', 'edit') ? openLessonEditor(l.id) : undefined"
+        >
           <div class="sc-lesson-main">
             <span class="sc-lesson-date">{{ formatDate(l.lesson_date) }}</span>
             <a-tag :color="l.status === 0 ? 'orange' : 'green'">{{ l.status === 0 ? '停课' : '已上课' }}</a-tag>
@@ -143,7 +160,11 @@
             </span>
             <span v-if="l.remark" class="sc-lesson-remark">{{ l.remark }}</span>
           </div>
-          <a-popconfirm title="确定删除这条上课记录？" @confirm="onDeleteLesson(l)">
+          <a-popconfirm
+            v-if="auth.can('lessons', 'delete')"
+            title="确定删除这条上课记录？"
+            @confirm="onDeleteLesson(l)"
+          >
             <a-button type="text" size="small" danger @click.stop>删除</a-button>
           </a-popconfirm>
         </div>

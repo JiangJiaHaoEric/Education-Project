@@ -45,8 +45,12 @@
         </template>
         <template v-else-if="column.key === 'action'">
           <a-space>
-            <a @click="openEdit(record)">编辑</a>
-            <a-popconfirm title="删除后课程将不再显示（已报名记录保留），确定删除？" @confirm="onDelete(record)">
+            <a v-if="auth.can('courses', 'edit')" @click="openEdit(record)">编辑</a>
+            <a-popconfirm
+              v-if="auth.can('courses', 'delete')"
+              title="删除后课程将不再显示（已报名记录保留），确定删除？"
+              @confirm="onDelete(record)"
+            >
               <a class="danger">删除</a>
             </a-popconfirm>
           </a-space>
@@ -129,7 +133,7 @@ import type { Course, CoursePayload } from '@/types'
 
 const auth = useAuthStore()
 const isSuper = computed(() => auth.user?.role === 'super_admin')
-const canEdit = computed(() => auth.user && ['super_admin', 'principal'].includes(auth.user.role))
+const canEdit = computed(() => auth.can('courses', 'create'))
 
 const baseColumns = [
   { title: '课程代码', dataIndex: 'code', key: 'code', width: 120 },
